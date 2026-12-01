@@ -136,7 +136,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--sep);background:var(--bg);font-size:15px;letter-spacing:-.01em}
 .chip:hover{border-color:#A1A1A6}
-.chip[aria-pressed="true"]{background:var(--label);border-color:var(--label);color:#fff}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .segc{display:inline-flex;flex-wrap:wrap;background:var(--bg3);border-radius:10px;padding:2px;gap:0}
 .segc button{height:34px;padding:0 14px;border:0;background:transparent;border-radius:8px;font-size:14px;font-weight:500;color:var(--label);letter-spacing:-.01em;transition:background .2s,box-shadow .2s}
 .segc button[aria-pressed="true"]{background:var(--bg);box-shadow:0 3px 8px rgb(0 0 0 / .12),0 3px 1px rgb(0 0 0 / .04)}
@@ -171,7 +171,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .si-top .dot{width:8px;height:8px;border-radius:50%;background:var(--sep);flex:none;transition:background .2s}
 .si[data-m="weet"] .dot{background:var(--accent)}.si[data-m="later"] .dot{background:#FF9F0A}.si[data-m="nvt"] .dot{background:var(--label3)}
 .si-detail{display:grid;grid-template-columns:minmax(0,1.5fr) auto minmax(0,1fr);gap:8px;align-items:start;padding-left:18px;animation:pop .3s ease both}
-.si-detail .in{height:44px;font-size:15px;border-radius:10px}
+.si-detail .in{height:44px;font-size:15px;border-radius:10px}.si-detail.si-fmt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.si-fmt .lb{margin:0}
 .si-detail .code{font-family:var(--fm);font-size:14px}
 .si-detail .in::placeholder{color:var(--label3)}
 .si-detail .qty{margin-top:4px}
@@ -546,7 +546,10 @@ body.locked{overflow:hidden}
 .mgpop dl{margin:10px 0 0;display:grid;gap:4px}.mgpop dl div{display:flex;justify-content:space-between;gap:12px}.mgpop dt{color:var(--label2)}.mgpop dd{margin:0;font-weight:600}
 .mgpop p{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--hair);color:var(--label2)}.mgpop p b{color:var(--label)}
 .bar .tot{display:flex;align-items:center;gap:0 2px;flex-wrap:wrap}
-.si-lev{display:flex;align-items:center;gap:10px}.si-lev .segc{flex:1;min-width:0}.si-lev .mg{width:36px;height:36px;border-radius:10px;margin:0;flex:none}
+.fld>.segc,.block>.segc{display:flex;flex-wrap:nowrap;width:100%;max-width:none}.fld>.segc button,.block>.segc button{flex:1 1 0;min-width:0;height:40px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.segc.tall{height:56px;padding:3px;border-radius:12px}.segc.tall button{height:50px;border-radius:9px;font-size:15px}.segc.tall::before{border-radius:9px}
+.si-lev{display:flex;align-items:center;gap:10px}.si-lev .segc{flex:1;min-width:0;display:flex;flex-wrap:nowrap}.si-lev .segc button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.si-lev .segc button{padding:0 4px;font-size:13px;letter-spacing:-.02em}}.si-lev .mg{width:36px;height:36px;border-radius:10px;margin:0;flex:none}
 .lvs{display:grid;gap:2px;margin-top:10px}.lv{display:grid;grid-template-columns:10px minmax(0,1fr) auto 44px;align-items:center;gap:8px;padding:6px 8px;border-radius:8px}
 .lv.hd{font-size:11px;color:var(--label3);padding-top:0;padding-bottom:0}.lv.cur{background:var(--bg2)}.lv b{text-align:right}.lv span.num{color:var(--label2)}
 .lv i{width:8px;height:8px;border-radius:50%;background:var(--label3)}.lv i[data-lvl=green]{background:#1F8A4C}.lv i[data-lvl=yellow]{background:#E0A100}.lv i[data-lvl=red]{background:#D70015}.lv.hd i{background:none}
@@ -650,9 +653,9 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .hint.warn{color:var(--orange)}.li.off{opacity:.55}.opt.vl .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
 .tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.si-del{border:0;background:none;color:var(--label3);width:26px;height:26px;display:inline-grid;place-items:center;margin-left:4px;border-radius:50%}.si-del:hover{background:var(--bg3);color:var(--red)}.si-del svg.i{width:14px;height:14px}
 .unit{font-size:13px;color:var(--label2);margin-left:6px}.si-prijs{display:block;font-size:13px;color:var(--label2);margin-top:6px}.si-prijs.geen{color:var(--orange)}
-.pclist{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}.pclist:empty{display:none}
-.pcitem{display:inline-flex;align-items:baseline;justify-content:center;gap:6px;height:36px;min-width:52px;padding:0 12px;border-radius:99px;border:1px solid var(--sep);background:var(--bg);font-size:14px;transition:border-color .15s,background .15s}
-.pcitem:hover{border-color:var(--accent);background:var(--accent-soft)}.pcitem span{font-size:12px;color:var(--label2)}.pclist .hint{flex-basis:100%}
+.pclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:-2px}.pclist.multi{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pclist:empty{display:none}
+.pcitem{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;min-width:0;padding:0 10px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);font-size:15px;line-height:1;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
+.pcitem:hover{border-color:var(--accent);background:var(--accent-soft)}.pcitem b{font-weight:600}.pcitem span{font-size:12px;color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pclist .hint{grid-column:1/-1}
 .onr .ex{font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--orange-soft);color:var(--orange);white-space:nowrap;letter-spacing:0}.onr .ex.err{background:var(--red-soft);color:var(--red)}
 </style>
 
@@ -1403,7 +1406,7 @@ function pcMsg(){const el=document.getElementById("pcmsg");if(!el)return;const s
   const lijst=document.getElementById("pclist");if(!lijst)return;
   if(st!=="kies"){lijst.innerHTML="";return}
   const hn=hnNorm(k.huisnr),eenStraat=new Set(pcLijst.items.map(d=>d.straatnaam)).size===1,vis=pcLijst.items.filter(d=>!hn||hnNorm(hnStr(d)).startsWith(hn)).slice(0,innerWidth<640?15:24);
-  lijst.innerHTML=vis.length?vis.map(d=>`<button type="button" class="pcitem" data-pcadres="${esc(hnStr(d))}"><b>${esc(hnStr(d))}</b>${eenStraat?"":`<span>${esc(d.straatnaam)}</span>`}</button>`).join("")+(pcLijst.items.length>vis.length&&!hn?`<span class="hint">Typ het huisnummer voor de rest (${pcLijst.items.length} adressen).</span>`:""):'<span class="hint">Dit huisnummer staat niet bij deze postcode. Controleer het, of vul straat en plaats zelf in.</span>'}
+  lijst.classList.toggle("multi",!eenStraat);lijst.innerHTML=vis.length?vis.map(d=>`<button type="button" class="pcitem" data-pcadres="${esc(hnStr(d))}"><b>${esc(hnStr(d))}</b>${eenStraat?"":`<span>${esc(d.straatnaam)}</span>`}</button>`).join("")+(pcLijst.items.length>vis.length&&!hn?`<span class="hint">Typ het huisnummer voor de rest (${pcLijst.items.length} adressen).</span>`:""):'<span class="hint">Dit huisnummer staat niet bij deze postcode. Controleer het, of vul straat en plaats zelf in.</span>'}
 function pAdres(){const k=S.klant;splitAdres(k);setTimeout(()=>{pcMsg();if(k.postcode&&pcLijst.pc!==String(k.postcode).replace(/\s/g,"").toUpperCase())zoekAdres()});return `<div class="form">
   ${inp("klant.postcode","Postcode",{req:1,ac:"postal-code",ph:"1234 AB",fmt:"pc"})}${inp("klant.huisnr","Huisnummer en toevoeging",{req:1,ph:"Bijv. 12A"})}
   <span class="hint full pcmsg" id="pcmsg"></span><div class="pclist full" id="pclist"></div>
@@ -1412,7 +1415,7 @@ function pAdres(){const k=S.klant;splitAdres(k);setTimeout(()=>{pcMsg();if(k.pos
   ${k.afleverIdem?"":`<div class="form">${inp("klant.aflever","Afleveradres",{req:1,full:1,ph:"Straat, huisnummer, postcode, plaats"})}</div>`}</div>
   <div class="form"><div class="fld"><span class="lb">Type woning</span>${segc("klant.woningtype",[["Woning","Woning"],["Appartement","Appartement"]])}</div>
   <div class="fld"><span class="lb">Parkeren</span>${segc("klant.parkeren",[["Gratis parkeren","Gratis"],["Betaald parkeren","Betaald"]])}</div></div>
-  ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}"><span class="lb">Is er een lift? <b class="req">*</b></span>${segc("klant.lift",[["Ja","Ja"],["Nee","Nee"]])}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div></div>`:""}
+  ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}">${segc("klant.lift",[["Ja","Met lift"],["Nee","Zonder lift"]]).replace('class="segc"','class="segc tall" aria-label="Is er een lift?"')}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div></div>`:""}
   ${k.parkeren==="Betaald parkeren"?`<div class="form sub">${inp("klant.parkeerkosten","Gemiddelde kosten parkeren",{req:1,ph:"Bijv. € 3 per uur"})}<span class="hint full">* Parkeerkosten worden doorberekend aan de klant.</span></div>`:""}
   <div class="block intern"><span class="block-t">Over de klant · intern</span>${chips("klant.medium",MEDIA)}</div>`}
 function pDeal(){const bad=warnFor==="deal"&&!S.deal;
@@ -1422,7 +1425,7 @@ function pVloerPakket(){const v=S.vloer,vc=vloerCalc(),vp=data.pak.filter(x=>x.d
   <div class="block"><span class="block-t">Vierkante meters</span><div class="form">${inp("vloer.m2","Aantal m²",{req:1,type:"number",num:1,ph:"Bijv. 42"})}
     <div class="fld"><div class="calc"><div class="fl"><input class="in" id="calc-l" inputmode="decimal" placeholder=" "><label for="calc-l">Lengte</label></div><span class="x" aria-hidden="true">×</span><div class="fl"><input class="in" id="calc-b" inputmode="decimal" placeholder=" "><label for="calc-b">Breedte</label></div><button type="button" class="btn" data-act="m2calc">Overnemen</button></div><span class="hint">Of bereken: lengte × breedte in meter.</span></div></div></div>
     ${vc.m2&&vc.m2<30?'<span class="hint warn">Let op: de pakketprijzen gelden vanaf 30 m².</span>':""}</div>
-  <div class="block"><span class="block-t">Visgraat?<small>Visgraat geeft meer snijverlies.</small></span>${segc("vloer.visgraat",[["nee","Nee · +10% snijverlies"],["ja","Ja · +20% snijverlies"]])}${warnFor==="pakket"&&!v.visgraat?'<span class="err">Kies ja of nee</span>':""}</div>
+  <div class="block"><span class="block-t">Visgraat?<small>Visgraat geeft meer snijverlies: zonder visgraat +10%, met visgraat +20%.</small></span>${segc("vloer.visgraat",[["nee","Nee · +10%"],["ja","Ja · +20%"]])}${warnFor==="pakket"&&!v.visgraat?'<span class="err">Kies ja of nee</span>':""}</div>
   ${vc.pak&&vc.m2&&v.visgraat?`<div class="vsom"><span>${nlNum(vc.m2)} m² + ${Math.round(vc.waste*100)}% snijverlies = <b>${nlNum(vc.m2tot)} m²</b> × ${eurC(vc.pak.prijs)}</span><b class="num">${eur(vc.prijs)}</b></div>`:""}`}
 function pPakket(){if(dealCfg().model==="vloer")return pVloerPakket();const p=pakket();
   return `<div class="opts two">${opt('data-flip="toilet"',S.toilet,ic("toilet"),"Toilet in de badkamer","Montage van een toilet in dezelfde ruimte")}${opt('data-flip="bad"',S.bad,ic("bath"),"Bad","Badmontage met badkraan")}</div>
@@ -1663,8 +1666,19 @@ const MG_TXT={green:"Goede marge",yellow:"Redelijke marge",red:"Marge te laag",n
 const pct=v=>Math.floor(v*100+1e-9)+"%";
 function margeBtn(t,size=""){const m=t.m;
   return `<button type="button" class="mg intern ${size}" data-lvl="${m.lvl}" aria-label="Marge bekijken: ${MG_TXT[m.lvl]}" data-key="mg">${ic("gauge")}</button>`}
+/* Waarom er nog geen marge is, per soort deal (alleen de juiste vraag stellen) */
+function geenMargeTekst(){const md=dealCfg().model,t=totals();
+  if(md==="vloer"){const v=vloerCalc();if(!v.pak)return "Kies eerst een pakket.";if(!(v.m2>0))return "Vul eerst het aantal m² in.";
+    return `Voor pakket ${esc(v.pak.titel||v.pak.naam||"")} staat nog geen geschatte marge in Airtable (Badkamer pakketten, kolom Marge % (schatting)). Zodra die er staat, zie je hier de marge.`}
+  if(md==="materiaal"){const mt=matCalc();if(!(mt.som>0))return "Kies eerst artikelen met een prijs.";
+    return "Niet alle gekozen artikelen hebben een kostprijs in Exact. Zodra die er is, zie je hier de marge."}
+  if(md==="toilet"){if(!(S.klant.budget>0))return "Vul eerst de prijs voor de klant in (bij Upgrades en extra's).";
+    return "Voor Toilet renovatie staat nog geen pakketprijs in Airtable (Badkamer pakketten, pakket T). Zodra die er staat, zie je hier de marge."}
+  if(!t.p)return "Kies eerst een pakket en de prijs voor de klant.";
+  if(!(S.klant.budget>0))return "Vul eerst de prijs voor de klant in (bij Pakket en prijs).";
+  return "Het gekozen pakket heeft nog geen prijs in Airtable. Zodra die er staat, zie je hier de marge."}
 function margePop(){const t=totals(),m=t.m;
-  if(m.lvl==="none")return `<div class="mgp-h"><i data-lvl="none"></i><b>Nog geen marge</b></div><p>${t.p?"Vul eerst de prijs voor de klant in.":"Kies eerst een pakket en de prijs voor de klant."}</p>`;
+  if(m.lvl==="none")return `<div class="mgp-h"><i data-lvl="none"></i><b>Nog geen marge</b></div><p>${geenMargeTekst()}</p>`;
   const pos=Math.max(0,Math.min(100,m.pct*100)),need=r=>Math.ceil(m.base/(1-r)/50)*50;
   const tip=m.lvl==="red"?`Voor 30% is minstens <b>${eur(need(MARGE.laag))}</b> nodig.`:m.lvl==="yellow"?`Voor 50% is <b>${eur(need(MARGE.goed))}</b> nodig.`:"Boven de 50%. Prima prijs.";
   return `<div class="mgp-h"><i data-lvl="${m.lvl}"></i><b>${MG_TXT[m.lvl]}</b><span class="num">${pct(m.pct)}</span></div>
@@ -1680,7 +1694,7 @@ function levPop(key){const est=data.ond[key],adv=levAdvies(key),cur=S.san[key]?.
   const a=levOf(adv);
   return `<div class="mgp-h"><b>${esc(lab)}</b><span class="num" style="font-size:14px;font-weight:500;color:var(--label2)">${est?"schatting "+eur(est):"geen schatting"}</span></div>
     <div class="lvs"><div class="lv hd"><i></i><span>Leverancier</span><span>Prijs</span><b>Marge</b></div>${rows}</div>
-    <p>${!est?"Vul de geschatte prijs in bij Badkamer onderdelen in Airtable.":totals().m.lvl==="none"?"Vul eerst de prijs voor de klant in.":a?`Advies: <b>${esc(a.naam)}</b>, de beste keuze die de marge ${totals({key,lev:a.id}).m.pct>=MARGE.goed?"boven 50%":totals({key,lev:a.id}).m.pct>=MARGE.laag?"boven 30%":"zo hoog mogelijk"} houdt.`:""}</p>`}
+    <p>${!est?"Vul de geschatte prijs in bij Badkamer onderdelen in Airtable.":totals().m.lvl==="none"?geenMargeTekst():a?`Advies: <b>${esc(a.naam)}</b>, de beste keuze die de marge ${totals({key,lev:a.id}).m.pct>=MARGE.goed?"boven 50%":totals({key,lev:a.id}).m.pct>=MARGE.laag?"boven 30%":"zo hoog mogelijk"} houdt.`:""}</p>`}
 let mgOpen=null;
 function showMg(btn){const pop=$("#mgpop");mgOpen=btn;pop.innerHTML=btn.dataset.levkey?levPop(btn.dataset.levkey):margePop();pop.dataset.lvl=btn.dataset.lvl;
   const r=btn.getBoundingClientRect(),w=Math.min(btn.dataset.levkey?340:300,innerWidth-24),h=pop.offsetHeight||220;
