@@ -605,7 +605,7 @@ a.btn{text-decoration:none;color:inherit}.btn.danger{color:var(--red)}
 .form.sub{margin-top:-8px;padding:14px;border-radius:14px;background:var(--bg2)}
 .lb .req{color:var(--red);font-weight:400}
 .noot{display:flex;align-items:flex-start;gap:6px;font-size:13px;color:var(--label2);margin-top:4px;line-height:1.35}.noot svg.i{width:14px;height:14px;margin-top:2px;color:var(--accent)}
-.li.has-q{flex-wrap:wrap}.li-q{flex-basis:100%;display:grid;gap:8px;margin-top:10px;padding:12px;border-radius:12px;background:var(--bg2);font-size:15px}.li-q .segc{max-width:260px}
+.li.has-q{flex-wrap:wrap}.li-q{flex-basis:100%;display:grid;gap:8px;margin-top:10px;padding:12px;border-radius:12px;background:var(--bg2);font-size:15px}.li-q .segc{display:flex;flex-wrap:nowrap;width:100%;max-width:none}.li-q .segc button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.li-q .form .segc{height:56px;padding:3px;border-radius:12px}.li-q .form .segc button{height:50px;border-radius:9px;font-size:15px}.li-q .form .segc::before{border-radius:9px}.vsom .np{font-size:14px;color:var(--label2);white-space:nowrap}
 .si-fmt{display:grid;gap:6px}.si-fmt .lb{font-size:13px;color:var(--label2)}.si .noot{padding:0 2px 4px}
 .pcmsg{display:flex;align-items:center;gap:6px;margin-top:-6px}.pcmsg.ok{color:var(--green)}.pcmsg.ok svg.i{width:15px;height:15px}.pcmsg.niet,.pcmsg.fout{color:var(--orange)}
 .kov{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;border:1px solid var(--sep)}.kov.ok{border-color:#BFE3CC;background:#F1FAF4}.kov.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
@@ -1446,11 +1446,11 @@ function pVloerOpties(){const v=S.vloer,ul=upgLines(),regel=n=>ul.find(l=>l.u.na
   const pl=regel("plinten"),vv=regel("vloerverwarming"),geenPrijs=l=>l&&!(l.u.prijs>0)?'<span class="hint warn">Prijs volgt uit Exact: deze optie kan nog niet worden besteld.</span>':"";
   return `<div class="list">
     <div class="li ${v.plinten?"on":""} has-q"><div class="tx"><span class="nm">Plinten</span><span class="pr">Prijs per meter, met 10% snijverlies</span></div><button type="button" class="sw" data-vset="plinten" aria-pressed="${!!v.plinten}" aria-label="Plinten"></button>
-      ${v.plinten?`<div class="li-q"><div class="form">${inp("vloer.plM","Aantal meter plinten",{req:1,type:"number",num:1})}<div class="fld"><span class="lb">Soort</span>${segc("vloer.plType",[["MDF","MDF plinten"],["tegel","Tegel plinten"]])}</div></div>
-        ${pl?`<div class="vsom"><span>${esc(pl.label)}${pl.u.prijs>0?" × "+eurC(pl.u.prijs):""}</span><b class="num">${pl.u.prijs>0?eur(pl.sum):"—"}</b></div>${geenPrijs(pl)}`:""}</div>`:""}</div>
+      ${v.plinten?`<div class="li-q"><div class="form">${inp("vloer.plM","Meter plinten",{req:1,type:"number",num:1})}<div class="fld">${segc("vloer.plType",[["MDF","MDF plinten"],["tegel","Tegel plinten"]])}</div></div>
+        ${pl?`<div class="vsom"><span>${esc(pl.label)}${pl.u.prijs>0?" × "+eurC(pl.u.prijs):""}</span>${pl.u.prijs>0?`<b class="num">${eur(pl.sum)}</b>`:`<span class="np">prijs volgt</span>`}</div>${geenPrijs(pl)}`:""}</div>`:""}</div>
     <div class="li ${v.vv?"on":""} has-q"><div class="tx"><span class="nm">Vloerverwarming</span><span class="pr">1 groep per 10 m² (m² uit de vorige stap)</span></div><button type="button" class="sw" data-vset="vv" aria-pressed="${!!v.vv}" aria-label="Vloerverwarming"></button>
       ${v.vv?`<div class="li-q"><div class="fld"><span class="lb">Type ondergrond</span>${segc("vloer.ondergrond",[["beton","Beton"],["zandcement","Zandcement"]])}</div>
-        ${vv?`<div class="vsom"><span>${esc(vv.label)}${vv.u.prijs>0?" × "+eurC(vv.u.prijs):""}</span><b class="num">${vv.u.prijs>0?eur(vv.sum):"—"}</b></div>${geenPrijs(vv)}`:""}</div>`:""}</div></div>`}
+        ${vv?`<div class="vsom"><span>${esc(vv.label)}${vv.u.prijs>0?" × "+eurC(vv.u.prijs):""}</span>${vv.u.prijs>0?`<b class="num">${eur(vv.sum)}</b>`:`<span class="np">prijs volgt</span>`}</div>${geenPrijs(vv)}`:""}</div>`:""}</div></div>`}
 function pOpties(){if(dealCfg().model==="vloer")return pVloerOpties();
   const isToilet=dealCfg().model==="toilet";
   const muurNodig=data.upg.filter(u=>isMuurTrigger(u)&&S.upg[u.id]>0).map(u=>u.naam.replace(/^toeslag\s+/i,"").toLowerCase());
@@ -1629,11 +1629,12 @@ function morph(from,to){
 }
 function patch(el,html){const t=el.cloneNode(false);t.innerHTML=html;morph(el,t)}
 /* schuivende indicator voor segmented controls en de stappen in de navigatie */
+let indRaf=0;const indRO=window.ResizeObserver?new ResizeObserver(()=>{cancelAnimationFrame(indRaf);indRaf=requestAnimationFrame(syncInd)}):null;
 function syncInd(){
   const place=(box,b)=>{if(!b){box.style.setProperty("--o","0");return}
     box.style.setProperty("--x",b.offsetLeft+"px");box.style.setProperty("--y",b.offsetTop+"px");box.style.setProperty("--w",b.offsetWidth+"px");box.style.setProperty("--h",b.offsetHeight+"px");box.style.setProperty("--o","1");
     if(!box.hasAttribute("data-js-ready"))requestAnimationFrame(()=>box.setAttribute("data-js-ready",""))};
-  document.querySelectorAll(".segc").forEach(c=>place(c,c.querySelector('button[aria-pressed="true"]')));
+  document.querySelectorAll(".segc").forEach(c=>{place(c,c.querySelector('button[aria-pressed="true"]'));if(indRO&&!c.__ro){c.__ro=1;indRO.observe(c);c.querySelectorAll("button").forEach(b=>indRO.observe(b))}});
   const st=document.querySelector(".steps");if(st)place(st,st.querySelector('[aria-current="step"]'));
 }
 const reduceMotion=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
