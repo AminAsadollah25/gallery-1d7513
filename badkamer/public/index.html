@@ -165,7 +165,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .qty output{min-width:28px;text-align:center;font-size:15px;font-weight:600}
 
 /* sanitair */
-.si{display:grid;gap:12px;padding:14px 16px;position:relative}
+.si{display:grid;gap:12px;padding:14px 16px;position:relative}.si.bad{background:rgb(255 59 48 / .06);box-shadow:inset 3px 0 0 #FF3B30}.si.bad .err{font-size:13px}
 .si-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .si-top .nm{flex:1;min-width:110px;font-size:17px;display:flex;align-items:center;gap:10px}
 .si-top .dot{width:8px;height:8px;border-radius:50%;background:var(--sep);flex:none;transition:background .2s}
@@ -883,7 +883,7 @@ const inFlow=()=>curIdx()>=0;
 /* Sanitair en tegels: elk onderdeel moet een keuze hebben, met de gegevens die bij die keuze horen */
 function sanMissing(keys){const m=[];
   sanGroups().filter(([k])=>keys.includes(k)).forEach(([,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key]||{};
-    if(!s.mode){m.push(["san."+key,label+": gekozen, kiest later of niet nodig"]);return}
+    if(!s.mode){m.push(["san."+key,label+": een keuze (gekozen, kiest later of niet nodig)"]);return}
     if(s.mode==="weet"){if(!String(s.code||"").trim())m.push(["san."+key,label+": artikel"]);
       if(extra==="voeg"&&!String(s.voeg||"").trim())m.push(["san."+key,label+": voegkleur"]);
       if(extra==="haaks"&&!s.haaks)m.push(["san."+key,label+": haaks links of rechts"])}
@@ -1512,9 +1512,11 @@ function sugHtml(key){const ps=psearch[key];if(!ps||ps.state==="idle")return "";
 function renderSug(key){const el=$("#sug-"+key);if(el)el.innerHTML=sugHtml(key)}
 function pSan(keys){
   const groups=sanGroups().filter(([k])=>keys.includes(k)),st=sanStats(keys);
+  const mis=warnFor===curPage()?.id?sanMissing(keys):[],misBy=k=>mis.filter(m=>m[0]==="san."+k).map(m=>m[1].replace(/^[^:]*:\s*/,""));
   const item=([key,label,extra],type)=>{const s=S.san[key]||{};const hasCat=data.live;
     const isExtra=String(key).includes("_"),geenLater=dealCfg().pak&&type==="Tegels",prijsInfo=dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs>0?`<span class="si-prijs num">${eurC(s.prijs)} per ${type==="Tegels"?"pak":"stuk"} · ${eur((s.aantal||1)*s.prijs)}</span>`:`<span class="si-prijs geen">${s.code?"Geen prijs in Exact voor dit artikel":"Kies een artikel uit Exact"}</span>`):"";
-    return `<div class="si" data-m="${s.mode||""}"><div class="si-top"><span class="nm"><span class="dot"></span>${label}${isExtra?`<button type="button" class="si-del" data-tegelmin="${key}" aria-label="Verwijder ${esc(label)}">${ic("x")}</button>`:""}</span><div class="segc">${(geenLater?[["weet","Gekozen"],["nvt","Niet nodig"]]:[["weet","Gekozen"],["later","Kiest later"],["nvt","Niet nodig"]]).map(([v,t])=>`<button type="button" data-san="${key}" data-v="${v}" aria-pressed="${s.mode===v}">${t}</button>`).join("")}</div></div>
+    const fout=misBy(key);
+    return `<div class="si${fout.length?" bad":""}" data-m="${s.mode||""}"><div class="si-top"><span class="nm"><span class="dot"></span>${label}${isExtra?`<button type="button" class="si-del" data-tegelmin="${key}" aria-label="Verwijder ${esc(label)}">${ic("x")}</button>`:""}</span><div class="segc">${(geenLater?[["weet","Gekozen"],["nvt","Niet nodig"]]:[["weet","Gekozen"],["later","Kiest later"],["nvt","Niet nodig"]]).map(([v,t])=>`<button type="button" data-san="${key}" data-v="${v}" aria-pressed="${s.mode===v}">${t}</button>`).join("")}</div></div>
       ${s.mode==="weet"?`<div class="si-detail"><div class="pq"><input class="in code" type="text" data-prodq="${key}" data-type="${type}" value="${esc(s.code||"")}" placeholder="${hasCat?"Zoek op naam of artikelnummer":"Artikelnummer"}" aria-label="Artikelnummer ${label}" autocomplete="off">
         ${s.naam?`<span class="prod-nm">✓ ${esc(s.naam)}</span>`:""}<div class="sug" id="sug-${key}">${sugHtml(key)}</div></div>
         <div class="qty"><button type="button" data-sanq="${key}" data-d="-1" ${(s.aantal||1)>1?"":"disabled"} aria-label="Minder">−</button><output class="num">${s.aantal||1}</output><button type="button" data-sanq="${key}" data-d="1" aria-label="Meer">+</button>${dealCfg().pak&&type==="Tegels"?'<span class="unit">pak</span>':""}</div>
@@ -1523,7 +1525,7 @@ function pSan(keys){
          :""}${prijsInfo}</div>`:""}
       ${s.mode==="later"&&data.lev.length?`<div class="si-detail si-lev"><div class="segc">${data.lev.map(l=>`<button type="button" data-lev="${key}" data-v="${l.id}" aria-pressed="${s.lev===l.id}">${esc(l.naam)}</button>`).join("")}</div><button type="button" class="mg intern" data-lvl="${totals().m.lvl}" data-levkey="${key}" aria-label="Advies leverancier ${label}">${ic("gauge")}</button></div>`:""}
       ${s.mode==="later"&&type==="Tegels"?`<div class="si-detail si-fmt"><span class="lb">Formaat</span>${chips(`san.${key}.formaat`,FORMATEN)}</div>`:""}
-      ${(s.mode==="weet"||s.mode==="later")&&ACCENT_NOOT.includes(tegelType(key))?`<p class="noot">${ic("check")} Met uitzondering van accenttegels.</p>`:""}</div>`};
+      ${(s.mode==="weet"||s.mode==="later")&&ACCENT_NOOT.includes(tegelType(key))?`<p class="noot">${ic("check")} Met uitzondering van accenttegels.</p>`:""}${fout.length?`<span class="err">Nog nodig: ${esc(fout.join(", "))}</span>`:""}</div>`};
   const hidden=keys.includes("bad")&&dealCfg().model==="badkamer"?[!S.bad&&"bad",!(S.toilet||S.deal==="Toilet renovatie")&&"toilet"].filter(Boolean):[];
   return `<div class="count"><span><b>${st.done}</b> van ${st.n} ingevuld</span>${st.later.length?`<span><b>${st.later.length}</b> kiest later</span>`:""}</div>`+
     groups.map(([gk,g])=>`<div class="block">${groups.length>1?`<span class="block-t">${g.title}</span>`:""}<div class="list">${g.items.map(it=>item(it,g.type)).join("")}</div>
@@ -1772,7 +1774,6 @@ function renderFoot(){
   $("#foot").hidden=!inFlow();if(!inFlow())return;
   const t=totals(),i=curIdx(),p=pages()[i],last=i===pages().length-1,miss=pageMissing(p),warned=warnFor===p.id&&miss.length,mG=missing("Getekend");
   const next=last?`<button class="btn primary next" data-submit="Getekend" ${busy||!data.live||mG.length?"disabled":""}>${busy?"Opslaan…":(S.editId?"Opslaan":"Order plaatsen")}</button>`
-    :warned?`<button class="btn warn next" data-act="force">Later invullen</button>`
     :`<button class="btn primary next" data-act="next">Verder ${ic("chev")}</button>`;
   const sub=warned?`<span class="w">Nog leeg: ${esc(miss.map(m=>m[1]).join(", "))}</span>`
     :last&&mG.length?`<span class="w">Nog nodig: ${esc(mG.map(m=>m[1]).join(", "))}</span>`
@@ -1829,7 +1830,9 @@ function go(id){
   else{render();window.scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}
 }
 function step(d){const i=curIdx();if(d<0){i>0?go(pages()[i-1].id):go("start");return}if(i<pages().length-1)go(pages()[i+1].id)}
-function tryNext(){const p=curPage();if(!p)return;if(p===pages().at(-1))return;if(pageMissing(p).length&&warnFor!==p.id){warnFor=p.id;render();return}step(1)}
+function tryNext(){const p=curPage();if(!p)return;if(p===pages().at(-1))return;
+  // Alles is verplicht: zolang er iets ontbreekt, blijft de verkoper op deze stap en ziet hij wat er mist
+  if(pageMissing(p).length){warnFor=p.id;render();setTimeout(()=>document.querySelector("#view .si.bad, #view .fld.bad, #view .err")?.scrollIntoView({block:"center",behavior:"smooth"}),60);return}step(1)}
 function closeBon(){$("#bon").classList.remove("open");$("#scrim").classList.remove("open")}
 
 /* ================= handtekening ================= */
