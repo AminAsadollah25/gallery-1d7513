@@ -186,7 +186,8 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .sug>.hint{padding:10px 12px}
 .sug button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;text-align:left;padding:10px 12px;border:0;background:var(--bg);position:relative}
 .sug button+button{border-top:1px solid var(--hair)}
-.sug button:hover{background:var(--bg2)}
+.sug button:hover{background:var(--bg2)}.sug-n{padding:8px 12px;font-size:12px;color:var(--label2);background:var(--bg2);border-bottom:1px solid var(--hair)}.sug-l{display:grid;max-height:360px;overflow:auto}.sug-l button+button{border-top:1px solid var(--hair)}.sug .sug-meer{display:block;text-align:center;font-size:14px;font-weight:500;color:var(--accent);border-top:1px solid var(--hair)}
+.prod-info{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13px}.prod-info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0}.prod-info dt{color:var(--label2)}.prod-info dd{margin:0;overflow-wrap:anywhere}.prod-info p{margin:6px 0 0;white-space:pre-line;color:var(--label2)}
 .sug b{font-weight:500;font-size:14px}.sug span{font-size:12px;color:var(--label2);grid-column:1}
 .sug .mono{grid-row:1/3;grid-column:2;align-self:center;color:var(--label2)}
 
@@ -690,7 +691,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 /* ================= Airtable: Exact Sync - TESTOMGEVING (99) ================= */
 const BASE="apprg09P0WXuq0rzl";
 const T={rel:"tblxZx3pO1pt37SZG",pak:"tblHEO5vWtnSA4kVr",upg:"tblElNRfyMPz3KzmX",ord:"tbl0vRCH72NdNOW2M",reg:"tblaFJnyCVwAJx4UT",prod:"tbl4REBYVUVHN9sSP",art:"tblflzdxZAO4aCgVu"};
-const ART={prijs:"fld2sKAFzfXXjvQZw",kost:"fldn9o5SSIjqjCQod",per:"fldwGNsfp08cwG49X",code:"fldrHdHMKvcA6PX4I",oms:"fldonc2CQ6CNu6UHI",groep:"fldf6c1D4Ebqx4zdY",weg:"fld66bhS7SRJYI39U"};
+const ART={zoek:"fldNms45idhAUF0Io",extra:"fld5fXIftmkG98ewX",opm:"fldQjiD72IDUhxHO6",barcode:"fldhTaQuBGOBGlgb5",eenheid:"fldNnCssSRAIMsf2s",prijs:"fld2sKAFzfXXjvQZw",kost:"fldn9o5SSIjqjCQod",per:"fldwGNsfp08cwG49X",code:"fldrHdHMKvcA6PX4I",oms:"fldonc2CQ6CNu6UHI",groep:"fldf6c1D4Ebqx4zdY",weg:"fld66bhS7SRJYI39U"};
 const REL={naam:"fldcuASIPQCUQei30",code:"fldhPuYjCpknPiYF5",adres:"fldT8we6MEL43xbWY",postcode:"fldC0989e2hSnyG0q",plaats:"fldBbEI9mqzDExPbZ",email:"fld0V1vNSde0OdAxr",tel:"fldsWFkhGBxRSpofv"};
 const PAK={deal:"fldnG4eQgqAsOJagG",exact:"fldetoKVHYvjNznUh",margeSch:"fldHlGFEo1nqxCtEe",titel:"fldnXAJnpqT1O64uW",naam:"fldKI0TAQwQv4v6tK",code:"fld9XRHFtLPfh1m3Z",oms:"fldjykmKI8oa8Npq6",prijs:"fldKNIzZpisWllX38",extras:"fldDQa6SKW3D2F50k",actief:"fldS6b5ve0WtMXNEs"};
 const UPG={deals:"fldRaFahswCddshXf",exact:"fldAAC4Ezm2nJ0l63",eenheid:"fldcq0UCLYpTog1fr",naam:"fldmupd1lBOG6Qsej",cat:"fldFDFgr1hAjBCFuj",prijs:"fldUiwjN9eW7eJTTP",perStuk:"fldbaFO0qFczWU9Vl",volg:"fldFyCNPwExbJG5qy",actief:"fldIsPzOIRrO5sBoC"};
@@ -1544,9 +1545,10 @@ function runProdSearch(key,q,type){
     try{const p=await api("searchArtikel",{q});
       if(pseq[key]!==seq)return;
       const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),groep:cell(r,ART.groep),
-        prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR):null,per:cell(r,ART.per)||""}));
+        prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
+        zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
       items.sort((x,y)=>(y.groep===type)-(x.groep===type));
-      psearch[key]={state:"done",items:items.slice(0,6)};
+      psearch[key]={state:"done",items,toon:8};
     }catch(err){if(pseq[key]!==seq)return;psearch[key]={state:"error",items:[],err:errText(err)}}
     renderSug(key)},300);
 }
@@ -1554,7 +1556,14 @@ function sugHtml(key){const ps=psearch[key];if(!ps||ps.state==="idle")return "";
   if(ps.state==="loading"&&!ps.items.length)return '<span class="hint">Zoeken in artikelen…</span>';
   if(ps.state==="error")return `<span class="hint">${esc(ps.err)}</span>`;
   if(!ps.items.length)return '<span class="hint">Niet gevonden in de artikelen uit Exact. Het ingetypte nummer wordt gebruikt.</span>';
-  return ps.items.map(p=>`<button type="button" data-prod="${key}" data-pid="${p.id}"><b>${esc(p.oms||p.code)}</b><span>${esc(p.groep)}${dealCfg().model==="materiaal"?" · "+(p.prijs?eurC(p.prijs):"geen prijs"):""}</span><span class="mono">${esc(p.code)}</span></button>`).join("")}
+  const n=ps.toon||8,meer=ps.items.length-n;
+  return `<span class="sug-n">${ps.items.length>=100?"100+":ps.items.length} resultaten</span><div class="sug-l">${ps.items.slice(0,n).map(p=>`<button type="button" data-prod="${key}" data-pid="${p.id}"><b>${esc(p.oms||p.code)}</b><span>${esc([p.groep,p.zoek,p.extra.split("\n")[0]].filter(Boolean).join(" · ").slice(0,90))}${dealCfg().model==="materiaal"?" · "+(p.prijs?eurC(p.prijs):"geen prijs"):""}</span><span class="mono">${esc(p.code)}</span></button>`).join("")}</div>
+  ${meer>0?`<button type="button" class="sug-meer" data-sugmeer="${key}">Meer resultaten (${meer})</button>`:""}`}
+// Gegevens van het gekozen artikel uit Exact, zodat de verkoper ziet wat hij kiest
+const EENHEID={piece:"stuk",pieces:"stuks",box:"doos",pack:"pak",package:"pak",set:"set",meter:"meter",m:"meter",m2:"m²",sqm:"m²",hour:"uur",liter:"liter",kg:"kg"};
+const eenheidNl=x=>EENHEID[String(x||"").trim().toLowerCase()]||x||"";
+function prodInfo(s){const i=s.info;if(!i)return "";const per=eenheidNl(i.per);const r=[["Artikel",s.code],["Groep",i.groep],["Zoekcode",i.zoek],["Eenheid",per],["Barcode",i.barcode]].filter(x=>x[1]);
+  return `<div class="prod-info"><dl>${r.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}${s.prijs?`<dt class="intern">Verkoopprijs</dt><dd class="intern num">${eurC(s.prijs)}${per?" per "+esc(per):""}</dd>`:""}</dl>${i.extra?`<p>${esc(i.extra)}</p>`:""}${i.opm?`<p class="intern">${esc(i.opm)}</p>`:""}</div>`}
 function renderSug(key){const el=$("#sug-"+key);if(el)el.innerHTML=sugHtml(key)}
 function pSan(keys){
   const groups=sanGroups().filter(([k])=>keys.includes(k)),st=sanStats(keys);
@@ -1564,7 +1573,7 @@ function pSan(keys){
     const fout=misBy(key);
     return `<div class="si${fout.length?" bad":""}" data-m="${s.mode||""}"><div class="si-top"><span class="nm"><span class="dot"></span>${label}${isExtra?`<button type="button" class="si-del" data-tegelmin="${key}" aria-label="Verwijder ${esc(label)}">${ic("x")}</button>`:""}</span><div class="segc">${(geenLater?[["weet","Gekozen"],["nvt","Niet nodig"]]:[["weet","Gekozen"],["later","Kiest later"],["nvt","Niet nodig"]]).map(([v,t])=>`<button type="button" data-san="${key}" data-v="${v}" aria-pressed="${s.mode===v}">${t}</button>`).join("")}</div></div>
       ${s.mode==="weet"?`<div class="si-detail"><div class="pq"><input class="in code" type="text" data-prodq="${key}" data-type="${type}" value="${esc(s.code||"")}" placeholder="${hasCat?"Zoek op naam of artikelnummer":"Artikelnummer"}" aria-label="Artikelnummer ${label}" autocomplete="off">
-        ${s.naam?`<span class="prod-nm">✓ ${esc(s.naam)}</span>`:""}<div class="sug" id="sug-${key}">${sugHtml(key)}</div></div>
+        ${s.naam?`<span class="prod-nm">✓ ${esc(s.naam)}</span>`:""}${prodInfo(s)}<div class="sug" id="sug-${key}">${sugHtml(key)}</div></div>
         <div class="qty"><button type="button" data-sanq="${key}" data-d="-1" ${(s.aantal||1)>1?"":"disabled"} aria-label="Minder">−</button><output class="num">${s.aantal||1}</output><button type="button" data-sanq="${key}" data-d="1" aria-label="Meer">+</button>${dealCfg().pak&&type==="Tegels"?'<span class="unit">pak</span>':""}</div>
         ${extra==="voeg"?`<input class="in x" type="text" data-bind="san.${key}.voeg" value="${esc(s.voeg||"")}" placeholder="Voegkleur" aria-label="Voegkleur ${label}">`
          :extra==="haaks"?`<div class="segc x">${["links","rechts"].map(h=>`<button type="button" data-set="san.${key}.haaks" data-val="${h}" aria-pressed="${s.haaks===h}">Haaks ${h}</button>`).join("")}</div>`
@@ -1941,7 +1950,7 @@ document.addEventListener("focusout",e=>{if(S.page==="betaling"&&e.target.matche
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
   if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;soft();return}
-  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.prodId=null;s.prijs=null;s.kost=null;
+  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.prodId=null;s.prijs=null;s.kost=null;s.info=null;
     el.parentElement.querySelector(".prod-nm")?.remove();runProdSearch(k,el.value,el.dataset.type);save();return}
   const p=el.dataset.bind;if(!p)return;
   let v=el.value;if(el.hasAttribute("data-num"))v=v===""?null:Math.max(0,Number(v));
@@ -1985,7 +1994,8 @@ document.addEventListener("click",e=>{
   if(d.san){const s=S.san[d.san]||(S.san[d.san]={});s.mode=s.mode===d.v?"":d.v;if(s.mode==="weet"&&!s.aantal)s.aantal=1;if(s.mode==="later"&&!levOf(s.lev))s.lev=levAdvies(d.san);save();render();return}
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
   if(d.sanq){const s=S.san[d.sanq];s.aantal=Math.max(1,(s.aantal||1)+Number(d.d));save();render();return}
-  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost}psearch[d.prod]={state:"idle",items:[]};save();render();return}
+  if(d.sugmeer){const ps=psearch[d.sugmeer];if(ps){ps.toon=(ps.toon||8)+20;renderSug(d.sugmeer)}return}
+  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
   if(d.allnvt){d.allnvt.split(",").forEach(k=>{const g=SAN[k];if(!g||(g.when&&!g.when(S)))return;g.items.forEach(([key])=>{const s=S.san[key]||(S.san[key]={});if(!s.mode)s.mode="nvt"})});save();render();return}
   if(d.month){const cur=S.plan.uitvoer.split(/\s*\/\s*/).filter(Boolean),i=cur.indexOf(d.month);i>=0?cur.splice(i,1):cur.push(d.month);S.plan.uitvoer=cur.join(" / ");save();render();return}
   if(d.pct){if(d.pct==="custom")S.pay.custom=S.pay.custom??totals().aan;else{S.pay.pct=+d.pct;S.pay.custom=null}save();render();return}
