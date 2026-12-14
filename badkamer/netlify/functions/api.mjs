@@ -141,6 +141,25 @@ function mustOwn(u, fields) {
   if (isAdmin(u)) return;
   if (!fields || fields[O.verkoperId] !== u.id) throw new Fail(403, "forbidden", "Deze order is van een andere verkoper.");
 }
+// Geschiedenis bij wijzigingen van getekende orders: oude waarden en oude PDF's bewaren, niets gaat verloren
+const HIST = { wijzigingen: "fld4YG1SQMDZ0z1zq", oudeVersies: "fldfkGmRYq5fq8zBm" };
+const HIST_VELDEN = [
+  ["fldYdNEpk7qan0wif", "totaal", "eur"], ["fldE4mhMCb9lhqYY2", "korting", "eur"], ["fldZml0moCee9wDm4", "omschrijving"],
+  ["fldPv2MVjO8CGYNAx", "deal"], ["fldrI2vyYjR0uCEJw", "klantnaam"], ["fldVaakhfS7FR5nIg", "adres"], ["fld4av3cWJCzsBFup", "postcode"],
+  ["fldZjfxnENfLIJpzG", "plaats"], ["fldtjawfpDu2cE54a", "telefoon"], ["fldvEDw2nDPaMpVWj", "e-mail"], ["fldJwcYL3itv3lt8I", "uitvoerperiode"],
+];
+const nlTijd = () => new Date().toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const toon = (v, t) => v == null || v === "" ? "leeg" : t === "eur" ? "€ " + Number(v).toLocaleString("nl-NL") : typeof v === "object" ? String(v.name ?? JSON.stringify(v)) : String(v);
+function wijzigRegel(oud, nieuw, wie) {
+  const d = [];
+  for (const [id, label, t] of HIST_VELDEN) {
+    if (!(id in nieuw)) continue;
+    const a = toon(oud[id], t), b = toon(nieuw[id], t);
+    if (a !== b) d.push(`${label}: ${a} → ${b}`);
+  }
+  return d.length ? `${nlTijd()} · ${wie}: ${d.join("; ")}` : "";
+}
+
 async function getOrder(u, id) {
   if (!isRec(id)) throw new Fail(400, "bad_request", "Ongeldige order.");
   const r = await at("GET", `${T.ord}/${id}`, { query: { returnFieldsByFieldId: true } });
@@ -260,6 +279,11 @@ const actions = {
         Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: m, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
       }
     }
+    // Wijziging van een getekende order: oude waarden bewaren in 'Wijzigingen' (nieuwste bovenaan)
+    if (bestaand && bestaand.fields?.[O.status] === "Getekend") {
+      const regel = wijzigRegel(bestaand.fields, f, u.naam || "onbekend");
+      if (regel) f[HIST.wijzigingen] = (regel + "\n" + (bestaand.fields[HIST.wijzigingen] || "")).trim().slice(0, 90000);
+    }
     const r = id
       ? await at("PATCH", `${T.ord}/${id}`, { body: { fields: f, typecast: true, returnFieldsByFieldId: true } })
       : (await at("POST", T.ord, { body: { records: [{ fields: f }], typecast: true, returnFieldsByFieldId: true } })).records[0];
@@ -310,7 +334,15 @@ const actions = {
     const name = String(filename || "Koopovereenkomst.pdf").replace(/[^\w .,()\-]/g, "").slice(0, 120) || "Koopovereenkomst.pdf";
     const r = await getOrder(u, id);
     if (!r.fields?.fldy7Jq2dzAHhb6rO) throw new Fail(400, "bad_request", "De order heeft nog geen ordernummer uit Exact.");
-    await at("PATCH", `${T.ord}/${id}`, { body: { fields: { fldJGMRSo3a1AXQHm: [] } } });
+    // De vorige koopovereenkomst gaat naar 'Oude versies' in plaats van te verdwijnen
+    const vorige = r.fields?.fldJGMRSo3a1AXQHm || [];
+    const leeg = { fldJGMRSo3a1AXQHm: [] };
+    if (vorige.length) {
+      const dag = new Date().toISOString().slice(0, 10);
+      leeg[HIST.oudeVersies] = [...(r.fields?.[HIST.oudeVersies] || []).map(a => ({ id: a.id })),
+        ...vorige.map(a => ({ url: a.url, filename: `Vervangen ${dag} - ${a.filename}` }))];
+    }
+    await at("PATCH", `${T.ord}/${id}`, { body: { fields: leeg } });
     let res;
     try {
       res = await fetch(`https://content.airtable.com/v0/${BASE}/${id}/fldJGMRSo3a1AXQHm/uploadAttachment`, {
