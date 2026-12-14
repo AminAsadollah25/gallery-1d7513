@@ -1503,11 +1503,12 @@ const isMuurTrigger=u=>/nisje|inbouwkranen|inbouwdouche/i.test(u.naam);
 const UPG_NOOT=[[/extra elektrapunt/i,"Schakelmateriaal is exclusief."],[/elektrische ventilatie/i,"Enkel toepasbaar indien er een ventilatie aanwezig is."]];
 const upgNoot=u=>(UPG_NOOT.find(([re])=>re.test(u.naam))||[])[1]||"";
 const spotjesVraag=()=>{const sp=upgBy(/^spot/i);return !!(sp&&S.upg[sp.id]>0)};
-function upgRegels(id,omhoog){const u=data.upg.find(x=>x.id===id);if(!u||!omhoog)return;
-  // Nisje, toeslag inbouwkranen of inbouwdouche → binnenmuur/voorzetwand erbij
-  if(isMuurTrigger(u)){const bm=upgBy(/binnenmuur|voorzetwand/i);if(bm&&!S.upg[bm.id])S.upg[bm.id]=1}
+function upgRegels(id,oud,nieuw){const u=data.upg.find(x=>x.id===id);if(!u)return;
+  // Elke nisje, toeslag inbouwkranen of toeslag inbouwdouche die erbij komt → één binnenmuur/voorzetwand erbij;
+  // gaat er één af, dan ook één binnenmuur minder
+  if(isMuurTrigger(u)){const bm=upgBy(/binnenmuur|voorzetwand/i);if(bm){const n=Math.max(0,(S.upg[bm.id]||0)+(nieuw-oud));if(n)S.upg[bm.id]=n;else delete S.upg[bm.id]}}
   // Spotjes zonder verlaagd plafond → verlaagd plafond excl. spots erbij
-  if(/^spot/i.test(u.naam)&&S.plafond==="nee"){zetPlafond()}}
+  if(nieuw>oud&&/^spot/i.test(u.naam)&&S.plafond==="nee"){zetPlafond()}}
 function zetPlafond(){const ex=upgBy(/verlaagd plafond excl/i),led=upgBy(/verlaagd plafond led/i);if(ex&&!S.upg[ex.id]&&!(led&&S.upg[led.id]))S.upg[ex.id]=1}
 function pVloerOpties(){const v=S.vloer,ul=upgLines(),regel=n=>ul.find(l=>l.u.naam.toLowerCase().startsWith(n));
   const pl=regel("plinten"),vv=regel("vloerverwarming"),geenPrijs=l=>l&&!(l.u.prijs>0)?'<span class="hint warn">Prijs volgt uit Exact: deze optie kan nog niet worden besteld.</span>':"";
@@ -1526,7 +1527,7 @@ function pOpties(){if(dealCfg().model==="vloer")return pVloerOpties();
     const ctl=u.perStuk?`<div class="qty"><button type="button" data-upg="${u.id}" data-d="-1" ${q?"":"disabled"} aria-label="Minder ${esc(u.naam)}">−</button><output class="num">${q}</output><button type="button" data-upg="${u.id}" data-d="1" aria-label="Meer ${esc(u.naam)}">+</button></div>`
       :`<button type="button" class="sw" data-upg="${u.id}" data-d="toggle" aria-pressed="${q>0}" aria-label="${esc(u.naam)}"></button>`;
     const noot=q?upgNoot(u):"",muur=/binnenmuur|voorzetwand/i.test(u.naam)&&muurNodig.length?"Nodig voor "+muurNodig.join(", ")+".":"",
-      trig=q&&isMuurTrigger(u)?"Binnenmuur/voorzetwand bouwen is automatisch toegevoegd.":"";
+      trig=q&&isMuurTrigger(u)?(q>1?`${q} × binnenmuur/voorzetwand bouwen automatisch toegevoegd.`:"Eén binnenmuur/voorzetwand bouwen automatisch toegevoegd."):"";
     const vraag=q&&/^spot/i.test(u.naam)?`<div class="li-q"><span>Heeft de klant al een verlaagd plafond?</span><div class="segc">${[["ja","Ja"],["nee","Nee"]].map(([v,t])=>`<button type="button" data-plafond="${v}" aria-pressed="${S.plafond===v}">${t}</button>`).join("")}</div>${S.plafond==="nee"?`<span class="hint">Verlaagd plafond excl. spots is toegevoegd.</span>`:""}${warnFor==="opties"&&!S.plafond?'<span class="err">Beantwoord deze vraag</span>':""}</div>`:"";
     return `<div class="li ${q?"on":""}${vraag?" has-q":""}"><div class="tx"><span class="nm">${esc(u.naam)}</span><span class="pr num">${q>1?`${q} × ${eur(u.prijs)} = ${eur(q*u.prijs)}`:eur(u.prijs)+(u.perStuk&&!q?" per stuk":"")}</span>${[noot,muur,trig].filter(Boolean).map(n=>`<span class="noot">${ic("check")} ${esc(n)}</span>`).join("")}</div>${ctl}${vraag}</div>`};
   const incl=isToilet?[]:[S.toilet&&"Toilet in badkamer",S.bad&&"Badmontage"].filter(Boolean);
@@ -1972,7 +1973,7 @@ document.addEventListener("click",e=>{
   if(d.set){let v=d.val;if(d.set==="klant.afleverIdem")v=v==="true";else if(getPath(S,d.set)===v)v="";setPath(S,d.set,v);save();render();return}
   if(d.flip){S[d.flip]=!S[d.flip];save();render();return}
   if(d.pkg){const n=["A","B","C"].indexOf(d.pkg);if(n===0){S.toilet=false;S.bad=false}else if(n===2){S.toilet=true;S.bad=true}else if(S.toilet===S.bad){S.toilet=true;S.bad=false}save();render();return}
-  if(d.upg){const q=S.upg[d.upg]||0;S.upg[d.upg]=d.d==="toggle"?(q?0:1):Math.max(0,q+Number(d.d));if(!S.upg[d.upg])delete S.upg[d.upg];upgRegels(d.upg,(S.upg[d.upg]||0)>q);if(!spotjesVraag())S.plafond="";save();render();return}
+  if(d.upg){const q=S.upg[d.upg]||0;S.upg[d.upg]=d.d==="toggle"?(q?0:1):Math.max(0,q+Number(d.d));if(!S.upg[d.upg])delete S.upg[d.upg];upgRegels(d.upg,q,S.upg[d.upg]||0);if(!spotjesVraag())S.plafond="";save();render();return}
   if(d.vpak){S.vloer.pak=d.vpak;save();render();return}
   if(d.vset){S.vloer[d.vset]=!S.vloer[d.vset];save();render();return}
   if(d.tegelplus){const t=d.tegelplus,lab={vloertegel:"Vloertegel",wandtegel:"Wandtegel",accenttegel:"Accenttegel"}[t],n=(S.tegelsExtra||[]).filter(x=>x.type===t).length+2;
