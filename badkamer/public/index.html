@@ -165,6 +165,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .qty output{min-width:28px;text-align:center;font-size:15px;font-weight:600}
 
 /* sanitair */
+.delen .dl{display:grid;border:1px solid var(--sep);border-radius:14px;overflow:hidden}.delen .dr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--sep)}.delen .dr:first-child{border-top:0}.delen .dr.on{background:var(--accent-soft)}.delen .dr b{flex:1;min-width:0}.delen .dn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg3);font-size:13px;font-weight:600;flex:none}.delen .dr.on .dn{background:var(--accent);color:#fff}.delen>.btn{justify-self:start;margin-top:10px}.deel-hint{margin:-4px 0 8px}.deel-tag{color:var(--accent);font-weight:600}
 .si{display:grid;gap:12px;padding:14px 16px;position:relative}.si.bad{background:rgb(255 59 48 / .06);box-shadow:inset 3px 0 0 #FF3B30}.si.bad .err{font-size:13px}
 .si-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .si-top .nm{flex:1;min-width:110px;font-size:17px;display:flex;align-items:center;gap:10px}
@@ -623,6 +624,7 @@ a.btn{text-decoration:none;color:inherit}.btn.danger{color:var(--red)}
 .kdl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}.kdl dt{color:var(--label2)}.kdl dd{margin:0;overflow-wrap:anywhere}
 .kr{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--hair);font-size:15px}.kr span{display:grid;gap:2px}.kr small{font-size:13px;color:var(--label2)}.kr b{font-weight:500;white-space:nowrap}.kr.incl b{color:var(--accent)}
 .ktot{padding:16px 18px;border-radius:14px;background:#2B2E33;color:#fff}.ktot>div:first-child{display:flex;justify-content:space-between;align-items:baseline}.ktot>div:first-child b{font-size:26px}.ktot .kr{border-color:rgb(255 255 255 / .12)}.ktot .kr span{color:rgb(255 255 255 / .75)}
+.kov-body h4{margin:12px 0 2px;font-size:13px;font-weight:600;color:var(--label2)}.ktot .kr.deel{font-size:15px}.ktot .kr.deel+div{margin-top:6px}
 .kov-body .kv{font-size:13px;color:var(--label2)}
 .bijl .blist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.blist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg2);font-size:14px}
 .blist .ico{color:var(--label2);display:grid}.blist .bn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.blist .bs{color:var(--label3);font-size:12px}.blist .icb{width:32px;height:32px}
@@ -692,8 +694,8 @@ const REL={naam:"fldcuASIPQCUQei30",code:"fldhPuYjCpknPiYF5",adres:"fldT8we6MEL4
 const PAK={deal:"fldnG4eQgqAsOJagG",exact:"fldetoKVHYvjNznUh",margeSch:"fldHlGFEo1nqxCtEe",titel:"fldnXAJnpqT1O64uW",naam:"fldKI0TAQwQv4v6tK",code:"fld9XRHFtLPfh1m3Z",oms:"fldjykmKI8oa8Npq6",prijs:"fldKNIzZpisWllX38",extras:"fldDQa6SKW3D2F50k",actief:"fldS6b5ve0WtMXNEs"};
 const UPG={deals:"fldRaFahswCddshXf",exact:"fldAAC4Ezm2nJ0l63",eenheid:"fldcq0UCLYpTog1fr",naam:"fldmupd1lBOG6Qsej",cat:"fldFDFgr1hAjBCFuj",prijs:"fldUiwjN9eW7eJTTP",perStuk:"fldbaFO0qFczWU9Vl",volg:"fldFyCNPwExbJG5qy",actief:"fldIsPzOIRrO5sBoC"};
 const PROD={code:"fldS8Pu6vhFw8F4s9",oms:"fldbApP03sJFixkLE",merk:"fld8oI5eKLHzYLmLi",uitv:"fldbfo4KbmsDc429W",onderdeel:"fldhq7QmzJoUIzOFA",prijs:"fldoqIQYfjaz7lCUb",actief:"fld1ffJgFFi14KpK7"};
-const ORD={gemeente:"fldB9O0Qxsr2gVHqX",provincie:"fldrgrJHxWSmosXbp",gk:"fldPh2hoNWj25e4CZ",gkMarge:"fldZw5cPoH0mAxyoR",gkDoor:"fldd1qrripmYD4ipI",gkReactie:"fldYfSwgxFjcZtXUt",gkReden:"fld54kzLI9JV676mZ",verdieping:"fldiDBi7XYLCRW67e",lift:"fldZzg4VXEmebQ5Ds",parkeerkosten:"fldhXK1WwQLKTOuYl",extra:"fldrPAOHI5yTrlGhH",exact:"fld5HHPPO2QaKZMUn",exactMelding:"flda28DE4BREpa9wj",pdfFile:"fldJGMRSo3a1AXQHm",klantmail:"fld3DgCfcj4TUOwyw",marge:"fldNzctp3jsuKfwdJ",margeEur:"fldljWPPlsWoqx5Ks",omschrijving:"fldZml0moCee9wDm4",status:"fldhkfLpjUt04onwS",verkoper:"fld6xoOuZha6Yexij",orderdatum:"fldAI9KgGanil4f17",relatie:"fldzdF2SMp78jWJCC",klantnaam:"fldrI2vyYjR0uCEJw",adres:"fldVaakhfS7FR5nIg",postcode:"fld4av3cWJCzsBFup",plaats:"fldZjfxnENfLIJpzG",tel1:"fldtjawfpDu2cE54a",tel2:"fldZYZ4FTwjynF6Lh",email:"fldvEDw2nDPaMpVWj",idnr:"fldycdxAzfuHVm9pu",aflever:"fldU9SPTvaZpm8JfL",woningtype:"fldDszrRvki1F99dt",parkeren:"fldUzk8Gz0wdOWuvW",medium:"fldTYBXzLGSzeYTgk",budget:"fldnash9dvP6cCBxv",deal:"fldPv2MVjO8CGYNAx",toilet:"fldl0LEfTekP5Xomq",bad:"fldrshouPbhAoWGvS",pakket:"fldKWzFZQJnjofO6z",pakketprijs:"fldJ3VQsBPSW6ME8f",upgradesTotaal:"fldX313TIfcL8H5KP",korting:"fldE4mhMCb9lhqYY2",totaal:"fldYdNEpk7qan0wif",aanbetaling:"fldEexHOijIkBVBK1",alBetaald:"fldSUEJeMM83KFVNc",uitvoer:"fldJwcYL3itv3lt8I",meetdatum:"fldzXsLlw4hq5IfQf",afroep:"fldPA13g3eKW09xA7",afspraken:"fld37fz81UfoWYsb8",intern:"fldLXVVNPpDnLghZO",nogTeKiezen:"fldXZMwv3gWFbZUmv",akkoord:"fldxWZWqgOxRXLNU5",ordernummer:"fldr72EvSG7cQGvJi",volgnummer:"fldlDVzaCDy9mCtQH",regels:"fld5t6II9cqH4Erpe",sig:"fldYLjfuFZ73YOo1n",json:"fldeYw0PvEml1JcJt",aangemaakt:"fldFIVEt6LnU38Rrm"};
-const REG={lev:"fldjtj1MRoqJDl32e",schatting:"fldfkqPrjBLHn8bve",order:"fldmLe18tpTrsBqjU",type:"fldZuTFQlv4OGlK4b",onderdeel:"fldociuEcgRvHyERC",code:"fldee4jj5m3NEdXB7",aantal:"fldU7D2ngw3UhFLrt",prijs:"fldVO5mxqJrAjGdyv",later:"fld52sdBnQBkbkbov",opm:"fldDuNjSVTjYSPflP",upgrade:"fldUsIrhfylzAbfwJ"};
+const ORD={delen:"fld58xv4BZ5lPeouo",gemeente:"fldB9O0Qxsr2gVHqX",provincie:"fldrgrJHxWSmosXbp",gk:"fldPh2hoNWj25e4CZ",gkMarge:"fldZw5cPoH0mAxyoR",gkDoor:"fldd1qrripmYD4ipI",gkReactie:"fldYfSwgxFjcZtXUt",gkReden:"fld54kzLI9JV676mZ",verdieping:"fldiDBi7XYLCRW67e",lift:"fldZzg4VXEmebQ5Ds",parkeerkosten:"fldhXK1WwQLKTOuYl",extra:"fldrPAOHI5yTrlGhH",exact:"fld5HHPPO2QaKZMUn",exactMelding:"flda28DE4BREpa9wj",pdfFile:"fldJGMRSo3a1AXQHm",klantmail:"fld3DgCfcj4TUOwyw",marge:"fldNzctp3jsuKfwdJ",margeEur:"fldljWPPlsWoqx5Ks",omschrijving:"fldZml0moCee9wDm4",status:"fldhkfLpjUt04onwS",verkoper:"fld6xoOuZha6Yexij",orderdatum:"fldAI9KgGanil4f17",relatie:"fldzdF2SMp78jWJCC",klantnaam:"fldrI2vyYjR0uCEJw",adres:"fldVaakhfS7FR5nIg",postcode:"fld4av3cWJCzsBFup",plaats:"fldZjfxnENfLIJpzG",tel1:"fldtjawfpDu2cE54a",tel2:"fldZYZ4FTwjynF6Lh",email:"fldvEDw2nDPaMpVWj",idnr:"fldycdxAzfuHVm9pu",aflever:"fldU9SPTvaZpm8JfL",woningtype:"fldDszrRvki1F99dt",parkeren:"fldUzk8Gz0wdOWuvW",medium:"fldTYBXzLGSzeYTgk",budget:"fldnash9dvP6cCBxv",deal:"fldPv2MVjO8CGYNAx",toilet:"fldl0LEfTekP5Xomq",bad:"fldrshouPbhAoWGvS",pakket:"fldKWzFZQJnjofO6z",pakketprijs:"fldJ3VQsBPSW6ME8f",upgradesTotaal:"fldX313TIfcL8H5KP",korting:"fldE4mhMCb9lhqYY2",totaal:"fldYdNEpk7qan0wif",aanbetaling:"fldEexHOijIkBVBK1",alBetaald:"fldSUEJeMM83KFVNc",uitvoer:"fldJwcYL3itv3lt8I",meetdatum:"fldzXsLlw4hq5IfQf",afroep:"fldPA13g3eKW09xA7",afspraken:"fld37fz81UfoWYsb8",intern:"fldLXVVNPpDnLghZO",nogTeKiezen:"fldXZMwv3gWFbZUmv",akkoord:"fldxWZWqgOxRXLNU5",ordernummer:"fldr72EvSG7cQGvJi",volgnummer:"fldlDVzaCDy9mCtQH",regels:"fld5t6II9cqH4Erpe",sig:"fldYLjfuFZ73YOo1n",json:"fldeYw0PvEml1JcJt",aangemaakt:"fldFIVEt6LnU38Rrm"};
+const REG={deel:"fldIFUxv4vB0WHb63",lev:"fldjtj1MRoqJDl32e",schatting:"fldfkqPrjBLHn8bve",order:"fldmLe18tpTrsBqjU",type:"fldZuTFQlv4OGlK4b",onderdeel:"fldociuEcgRvHyERC",code:"fldee4jj5m3NEdXB7",aantal:"fldU7D2ngw3UhFLrt",prijs:"fldVO5mxqJrAjGdyv",later:"fld52sdBnQBkbkbov",opm:"fldDuNjSVTjYSPflP",upgrade:"fldUsIrhfylzAbfwJ"};
 
 /* Prijslijst van papier — alleen zolang Airtable niet geladen is */
 const FALLBACK_PAK=[
@@ -745,7 +747,7 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",plafond:"",akkoordTot:null,goedk:null,tegelsExtra:[],vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",plafond:"",secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
 let resumePage=null;
@@ -805,8 +807,8 @@ const AANDACHT=[
     ["Voor badkamerrealisaties kunnen we vooraf geen definitieve prijs geven, omdat niet te voorspellen is waar de leidingen getrokken kunnen worden. De exacte prijs wordt bepaald door de betrokken expert.","",1],
     ["Als de leidingen van de badkamer buiten de badkamer liggen, bijvoorbeeld in het plafond van de woonkamer eronder, is dit meerwerk. De kosten worden bepaald door de betrokken expert."],
     ["Het herstellen van constructieve gebreken binnen en buiten de badkamer is niet inbegrepen in het all-in pakket. De kosten worden bepaald door de betrokken expert."]]]];
-const heeftAandacht=()=>["badkamer","toilet"].includes(dealCfg().model);
-function aandachtHtml(){const real=!!dealCfg().richtprijs;
+const heeftAandacht=()=>alleSecties().some(o=>["badkamer","toilet"].includes(dealCfg(o).model));
+function aandachtHtml(){const real=alleSecties().some(o=>dealCfg(o).richtprijs);
   return `<section class="ap"><h3>Aandachtspunten</h3>${AANDACHT.map(([kop,rr])=>`<div class="apg"><b>${esc(kop)}</b>${rr.filter(r=>!r[2]||real).map(([t,pr])=>`<div class="apr"><span>${esc(t)}</span>${pr?`<b class="num">${esc(pr)}</b>`:""}</div>`).join("")}</div>`).join("")}
   <label class="apok"><input type="checkbox" id="kovap"> <span>De klant heeft de aandachtspunten gelezen en gaat ermee akkoord.</span></label></section>`}
 const RICHTPRIJS="De getoonde prijs is een richtprijs. De werkelijke prijs kan alleen berekend en bepaald worden na bezoek van onze expert op locatie die de inmetingen gaat doen. 7 dagen na deze afspraak kunt u de order nog kosteloos annuleren.";
@@ -857,6 +859,33 @@ function totals(ov){const md=dealCfg().model,ups=upgLines().reduce((a,l)=>a+l.su
   else{p=md==="toilet"?pakket():pkgChosen()?pakket():null;base=p?p.prijs:0;pp=(md==="toilet"||p)&&S.klant.budget>0?S.klant.budget:0;const tot=Math.max(0,pp+ups-k);m=marge(pp?tot:0,base+ups+lev)}
   const tot=Math.max(0,pp+ups-k);
   return {p,pp,base,ups,k,tot,lev,m,aan:S.pay.custom>0?S.pay.custom:0,al:S.pay.alBetaald||0}}
+/* ================= Meerdere delen in één order =================
+   Het deel dat open staat zit in S zelf (deal, opties, sanitair...), de andere delen in S.secties.
+   Klant, adres, planning, betaling en ondertekening gelden voor de hele order. */
+const SECTIE_VELDEN=["deal","toilet","bad","upg","san","vloer","tegelsExtra","plafond"];
+const kloon=v=>v==null?v:JSON.parse(JSON.stringify(v));
+function sectieSnap(){const o={};SECTIE_VELDEN.forEach(k=>o[k]=kloon(S[k]));o.budget=S.klant.budget??null;o.korting=S.pay.korting??null;return o}
+function sectieLaad(o){const b=blank();SECTIE_VELDEN.forEach(k=>S[k]=kloon(o[k]??b[k]));S.klant.budget=o.budget??null;S.pay.korting=o.korting??null}
+const actiefIdx=()=>Math.min(S.actief??(S.secties||[]).length,(S.secties||[]).length);
+function alleSecties(){const s=S.secties||[],i=actiefIdx();return [...s.slice(0,i),sectieSnap(),...s.slice(i)]}
+const meerdereDelen=()=>(S.secties||[]).length>0;
+// Een berekening uitvoeren alsof deel o open staat (zonder iets op te slaan)
+function metSectie(o,fn){const bak=sectieSnap(),sec=S.secties,act=S.actief;S.secties=[];sectieLaad(o);try{return fn()}finally{sectieLaad(bak);S.secties=sec;S.actief=act}}
+function perDeel(fn){const L=alleSecties(),a=actiefIdx();return L.map((o,i)=>i===a?fn():metSectie(o,fn))}
+// Totalen van de hele order: som van de delen, marge over het geheel
+function totalsAll(){if(!meerdereDelen())return totals();
+  const per=perDeel(()=>totals()),som=k=>per.reduce((a,t)=>a+(t[k]||0),0);
+  const tot=som("tot"),m=per.some(t=>t.m.pct==null)?marge(0,0):marge(tot,per.reduce((a,t)=>a+t.m.base,0));
+  return {...per[actiefIdx()],pp:som("pp"),ups:som("ups"),k:som("k"),tot,m,delen:per.map(t=>t.tot)}}
+function wisselDeel(i,page){const L=alleSecties();if(!L[i])return;const o=L[i];S.secties=L.filter((_,j)=>j!==i);S.actief=i;sectieLaad(o);save();go(page||"deal")}
+function deelToevoegen(){const L=alleSecties();S.secties=L;S.actief=L.length;
+  sectieLaad({deal:"",toilet:false,bad:false,upg:{},san:{},vloer:blank().vloer,tegelsExtra:[],plafond:"",budget:null,korting:null});
+  ["deal","pakket","opties","sanitair","tegels"].forEach(id=>delete S.seen[id]);save();go("deal")}
+function deelVerwijderen(i){const L=alleSecties();if(L.length<2||!L[i])return;
+  if(!confirm(`Deel ${i+1} (${L[i].deal||"zonder deal"}) uit deze order verwijderen?`))return;
+  L.splice(i,1);const a=Math.min(actiefIdx()>i?actiefIdx()-1:actiefIdx(),L.length-1);
+  S.secties=L.filter((_,j)=>j!==a);S.actief=a;sectieLaad(L[a]);save();render()}
+const deelNaam=(o,i)=>`Deel ${i+1} · ${o.deal||"nog geen deal"}`;
 const sanGroups=()=>{const m=dealCfg().model;return Object.entries(SAN).filter(([k,g])=>{
   if(k==="tegels")return true;if(k==="toiletRen")return m==="toilet";if(m==="toilet"||m==="vloer")return false;if(m==="materiaal")return true;return !g.when||g.when(S)})};
 function sanStats(keys){let n=0,done=0,later=[];sanGroups().filter(([k])=>!keys||keys.includes(k)).forEach(([,g])=>g.items.forEach(([key,l])=>{n++;const m=S.san[key]?.mode;if(m)done++;if(m==="later")later.push(l)}));return {n,done,later}}
@@ -908,7 +937,14 @@ function pageDone(p){if(!S.seen[p.id]||pageMissing(p).length)return false;
   if(p.id==="sanitair"){const s=sanStats(["meubel","douche","bad","toilet","toiletRen"]);return s.done===s.n}
   if(p.id==="tegels"){const s=sanStats(["tegels"]);return s.done===s.n}
   if(p.id==="controle")return false;return true}
-function missing(status){
+// Gedeelde gegevens gelden voor de hele order; deal, pakket, opties, sanitair en tegels per deel
+const DEEL_PAGINAS=new Set(["deal","pakket","opties","sanitair","tegels"]);
+function missing(status){const m=missingDeel(status);if(!meerdereDelen())return m;
+  const L=alleSecties(),a=actiefIdx(),uit=m.filter(x=>!DEEL_PAGINAS.has(x[0]));
+  L.forEach((o,i)=>(i===a?m:metSectie(o,()=>missingDeel(status))).filter(x=>DEEL_PAGINAS.has(x[0]))
+    .forEach(x=>uit.push([i===a?x[0]:"deel:"+i+":"+x[0],`Deel ${i+1} (${o.deal||"geen deal"}): ${x[1]}`])));
+  return uit}
+function missingDeel(status){
   const m=[],k=S.klant;splitAdres(k);
   if(!S.verkoper.trim())m.push(["start","Naam verkoper"]);
   if(!k.naam.trim())m.push(["klant","Naam klant"]);
@@ -957,6 +993,19 @@ function docModel(){
     upg:upgLines().map(l=>({id:l.u.id,naam:l.u.naam,label:l.label||"",cat:l.u.cat,qty:l.qty,prijs:l.u.prijs,som:l.sum,noot:upgNoot(l.u)})),plafond:S.plafond,extra:(S.extra||"").trim(),
     san,later:san.filter(x=>x.later).map(x=>x.label),plan:{...S.plan,uitvoer:uitvoerTxt(S.plan.uitvoer)},tot:{pp:t.pp,ups:t.ups,k:t.k,tot:t.tot,aan:t.aan,al:t.al,base:t.base,marge:t.m.pct,margeEur:t.m.eur}};
 }
+
+// Document voor de hele order: gedeelde gegevens + per deel de inhoud; totalen over alle delen
+function docAll(){const per=perDeel(()=>docModel()),a=actiefIdx(),d=kloon(per[a]),T=totalsAll();
+  d.delen=per.map(x=>({deal:x.deal,pakket:x.pakket,toilet:x.toilet,bad:x.bad,upg:x.upg,san:x.san,richtprijs:x.richtprijs,model:x.model,plafond:x.plafond,k:x.tot.k,tot:x.tot.tot}));
+  d.deal=per[0].deal;d.later=per.flatMap(x=>x.later);d.richtprijs=per.some(x=>x.richtprijs);
+  d.tot={...d.tot,pp:T.pp,ups:T.ups,k:T.k,tot:T.tot,aan:T.aan,al:T.al,marge:T.m.pct,margeEur:T.m.eur};return d}
+// Oudere orders hebben nog geen 'delen': dan is de hele order één deel
+const delenVan=d=>d.delen&&d.delen.length?d.delen:[{deal:d.deal,pakket:d.pakket,toilet:d.toilet,bad:d.bad,upg:d.upg||[],san:d.san||[],richtprijs:d.richtprijs,model:d.model,k:d.tot?.k,tot:d.tot?.tot}];
+// Wat de klant per deel ziet: inhoud en aantallen, geen prijzen per regel
+function deelRegels(x){const R=[];if(x.pakket)R.push({t:x.pakket.naam});
+  if(x.toilet)R.push({t:"Toilet in badkamer",r:"inbegrepen"});if(x.bad)R.push({t:"Badmontage",r:"inbegrepen"});
+  (x.upg||[]).forEach(u=>R.push({t:u.label||((u.qty>1?u.qty+" × ":"")+u.naam),noot:u.noot}));return R}
+const deelSan=x=>(x.san||[]).map(y=>({t:y.label,r:y.later?"kiest later":(y.aantal>1?y.aantal+" × ":"")+(y.code||"gekozen"),noot:[y.naam,y.opm].filter(Boolean).join(" · ")}));
 
 /* ================= Airtable via the viewer's connector ================= */
 function errText(e){
@@ -1031,19 +1080,21 @@ function checkDupe(){
 
 /* ================= opslaan ================= */
 function orderFields(status){
-  const d=docModel(),k=d.klant,f={},put=(id,v)=>{if(v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))f[id]=v},clr=id=>{f[id]=null};
-  put(ORD.omschrijving,dealCfg().model==="badkamer"?`Badkamer ${d.pakket?.code||""} – ${k.naam.trim()}`:`${S.deal} – ${k.naam.trim()}`);
+  const d=docAll(),D=d.delen,k=d.klant,f={},put=(id,v)=>{if(v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))f[id]=v},clr=id=>{f[id]=null};
+  put(ORD.omschrijving,D.length>1?`${D.map(x=>x.deal).join(" + ")} – ${k.naam.trim()}`:dealCfg().model==="badkamer"?`Badkamer ${d.pakket?.code||""} – ${k.naam.trim()}`:`${S.deal} – ${k.naam.trim()}`);
   put(ORD.status,status);put(ORD.verkoper,d.verkoper);put(ORD.orderdatum,d.datum);
   if(k.relatieId)put(ORD.relatie,[k.relatieId]); // nooit leegmaken bij bewerken: de server bewaakt de bestaande koppeling
   const txt=(id,v)=>{v=String(v||"").trim();v?put(id,v):S.editId&&clr(id)};
   txt(ORD.klantnaam,k.naam);txt(ORD.adres,k.adres);txt(ORD.postcode,k.postcode);txt(ORD.plaats,k.plaats);txt(ORD.tel1,k.tel1);txt(ORD.tel2,k.tel2);txt(ORD.email,k.email);txt(ORD.idnr,k.idnr);
   txt(ORD.aflever,k.afleverIdem?"":k.aflever);
   const sel=(id,v)=>{v?put(id,v):S.editId&&clr(id)};sel(ORD.woningtype,k.woningtype);sel(ORD.parkeren,k.parkeren);sel(ORD.medium,k.medium);sel(ORD.deal,d.deal);
-  const num=(id,v)=>{v!=null&&v!==0?put(id,v):S.editId&&clr(id)};num(ORD.budget,k.budget);
+  const num=(id,v)=>{v!=null&&v!==0?put(id,v):S.editId&&clr(id)};num(ORD.budget,alleSecties().reduce((a,o)=>a+(Number(o.budget)||0),0)||null);
   const app=k.woningtype==="Appartement",bp=k.parkeren==="Betaald parkeren";
   txt(ORD.verdieping,app?k.verdieping:"");sel(ORD.lift,app?k.lift:"");txt(ORD.parkeerkosten,bp?k.parkeerkosten:"");txt(ORD.extra,S.extra);txt(ORD.gemeente,k.gemeente);txt(ORD.provincie,k.provincie);
-  f[ORD.toilet]=!!d.toilet;f[ORD.bad]=!!d.bad;
-  d.pakket?.id?put(ORD.pakket,[d.pakket.id]):S.editId&&(f[ORD.pakket]=[]);
+  f[ORD.toilet]=D.some(x=>x.toilet);f[ORD.bad]=D.some(x=>x.bad);
+  const pk=[...new Set(D.map(x=>x.pakket?.id).filter(Boolean))];pk.length?put(ORD.pakket,pk):S.editId&&(f[ORD.pakket]=[]);
+  // Meerdere delen: per deel de deal en het bedrag, zodat Exact één regel per deel krijgt
+  txt(ORD.delen,D.length>1?JSON.stringify(D.map((x,i)=>({deel:i+1,deal:x.deal,omschrijving:x.pakket?.naam||x.deal,bedrag:x.tot}))):"");
   f[ORD.pakketprijs]=d.tot.pp;if(d.tot.marge!=null){f[ORD.marge]=Math.round(d.tot.marge*1000)/1000;f[ORD.margeEur]=Math.round(d.tot.margeEur/1.21)}else if(S.editId){f[ORD.marge]=null;f[ORD.margeEur]=null}f[ORD.upgradesTotaal]=d.tot.ups;num(ORD.korting,d.tot.k);f[ORD.totaal]=d.tot.tot;num(ORD.aanbetaling,d.tot.aan);num(ORD.alBetaald,d.tot.al);
   txt(ORD.uitvoer,d.plan.uitvoer);sel(ORD.meetdatum,d.plan.meetdatum);sel(ORD.afroep,d.plan.afroep);txt(ORD.afspraken,d.plan.afspraken);txt(ORD.intern,d.plan.intern);
   txt(ORD.nogTeKiezen,d.later.join(", "));f[ORD.akkoord]=!!S.akkoord;txt(ORD.sig,S.sig);
@@ -1052,11 +1103,12 @@ function orderFields(status){
   return f;
 }
 function lineFields(orderId){
-  const d=docModel(),L=[],add=o=>{const f={[REG.order]:[orderId]};Object.entries(o).forEach(([k,v])=>{if(v!==""&&v!=null)f[REG[k]]=v});L.push({fields:f})};
-  if(d.pakket)add({type:"Pakket",onderdeel:d.pakket.naam,aantal:1,prijs:d.pakket.prijs});
-  d.upg.forEach(u=>add({type:u.cat==="Arbeid upgrade"?"Arbeid upgrade":"Extra",onderdeel:u.label||u.naam,aantal:u.qty,prijs:u.prijs,upgrade:String(u.id).startsWith("rec")?[u.id]:null}));
-  if(d.tot.k)add({type:"Korting",onderdeel:"Korting",aantal:1,prijs:-d.tot.k});
-  d.san.forEach(x=>add({type:x.type,onderdeel:x.label,code:x.code,aantal:x.aantal,prijs:x.prijs||null,later:x.later||null,opm:[x.naam,x.opm].filter(Boolean).join(" · "),lev:x.lev,schatting:x.schatting}));
+  const d=docAll(),D=d.delen,multi=D.length>1,L=[];
+  D.forEach((x,i)=>{const add=o=>{const f={[REG.order]:[orderId]};Object.entries(o).forEach(([k,v])=>{if(v!==""&&v!=null)f[REG[k]]=v});if(multi)f[REG.deel]=`${i+1} · ${x.deal}`;L.push({fields:f})};
+    if(x.pakket)add({type:"Pakket",onderdeel:x.pakket.naam,aantal:1,prijs:x.pakket.prijs});
+    x.upg.forEach(u=>add({type:u.cat==="Arbeid upgrade"?"Arbeid upgrade":"Extra",onderdeel:u.label||u.naam,aantal:u.qty,prijs:u.prijs,upgrade:String(u.id).startsWith("rec")?[u.id]:null}));
+    if(x.k)add({type:"Korting",onderdeel:"Korting",aantal:1,prijs:-x.k});
+    x.san.forEach(y=>add({type:y.type,onderdeel:y.label,code:y.code,aantal:y.aantal,prijs:y.prijs||null,later:y.later||null,opm:[y.naam,y.opm].filter(Boolean).join(" · "),lev:y.lev,schatting:y.schatting}))});
   return L;
 }
 async function submit(status){
@@ -1068,7 +1120,7 @@ async function submit(status){
     const p=await api("saveOrder",{id:editing?S.editId:null,fields:orderFields(status),totp});
     order=p?.records?.[0];if(!order?.id)throw {code:"tool_error",message:"Geen order teruggekregen."};
   }catch(e){busy=false;if(e?.code==="goedkeuring"){UI.totp="";submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
-  const doc=docModel();
+  const doc=docAll();
   result={id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
   await saveLines();
   naarExact();
@@ -1183,7 +1235,7 @@ function dialoog(html,knop,ok){const m=$("#kov");m.innerHTML=`<form class="kov-s
   m.querySelector("form").addEventListener("submit",async ev=>{ev.preventDefault();const b=ev.submitter;if(b)b.disabled=true;const klaar=await ok();if(b)b.disabled=false;if(klaar)sluitKov()})}
 
 /* ================= goedkeuring bij marge onder 35% ================= */
-function goedkInfo(){const t=totals(),p=t.m.pct,g=S.goedk||{};
+function goedkInfo(){const t=totalsAll(),p=t.m.pct,g=S.goedk||{};
   const nodig=p!=null&&p<MARGE_MIN,geldig=g.status==="Goedgekeurd"&&typeof g.marge==="number"&&p>=g.marge-0.0005;
   return {nodig:nodig&&!geldig,geldig:nodig&&geldig,g,p}}
 let gkTimer=null;
@@ -1209,26 +1261,25 @@ function gkBlok(){const {nodig,geldig,g}=goedkInfo();
     <span class="hint">De code komt uit de Google Authenticator-app van de beheerder en werkt één keer.</span>${UI.gkErr?`<span class="hint err">${esc(UI.gkErr)}</span>`:""}</div>`}
 
 /* ================= koopovereenkomst als popup ================= */
-const akkoordGeldig=()=>!!S.akkoord&&S.akkoordTot===totals().tot;
+const akkoordGeldig=()=>!!S.akkoord&&S.akkoordTot===totalsAll().tot;
 const isBadAk=()=>warnFor==="controle"&&!akkoordGeldig();
-function contractHtml(d){const k=d.klant,regel=(a,b,c="")=>`<div class="kr ${c}"><span>${a}</span><b class="num">${b}</b></div>`;
+function contractHtml(d){const k=d.klant,D=delenVan(d),multi=D.length>1,regel=(a,b,c="")=>`<div class="kr ${c}"><span>${a}</span><b class="num">${b}</b></div>`;
   const woning=[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+esc(k.verdieping):"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ");
+  const lijst=R=>R.map(x=>regel(`${esc(x.t)}${x.noot?`<small>${esc(x.noot)}</small>`:""}`,esc(x.r||""),x.r==="inbegrepen"?"incl":"")).join("");
   return `<div class="kd-head"><img src="${LOGO.fullDark}" alt="De Badkamer Expert"><div><h2>Koopovereenkomst</h2><span>${nlDate(d.datum)} · Verkoper: ${esc(d.verkoper||"-")}</span></div></div>
   <section><h3>Klant en project</h3><dl class="kdl">
     <dt>Naam</dt><dd>${esc(k.naam)}</dd><dt>Adres</dt><dd>${esc(k.adres)}, ${esc(k.postcode)} ${esc(k.plaats)}</dd>
     <dt>Telefoon</dt><dd>${esc([k.tel1,k.tel2].filter(Boolean).join(" / "))}</dd><dt>E-mail</dt><dd>${esc(k.email)}</dd>
-    ${k.afleverIdem?"":`<dt>Afleveradres</dt><dd>${esc(k.aflever)}</dd>`}<dt>Deal</dt><dd>${esc(d.deal)}</dd>
+    ${k.afleverIdem?"":`<dt>Afleveradres</dt><dd>${esc(k.aflever)}</dd>`}<dt>${multi?"Delen":"Deal"}</dt><dd>${esc(D.map(x=>x.deal).join(" + "))}</dd>
     ${woning?`<dt>Woning</dt><dd>${woning}</dd>`:""}${k.parkeren?`<dt>Parkeren</dt><dd>${esc(k.parkeren)}${k.parkeren==="Betaald parkeren"&&k.parkeerkosten?` (${esc(k.parkeerkosten)}, wordt doorberekend aan de klant)`:""}</dd>`:""}
     ${d.plan.uitvoer?`<dt>Uitvoering</dt><dd>${esc(d.plan.uitvoer)}</dd>`:""}</dl></section>
-  <section><h3>Werkzaamheden en opties</h3>${d.pakket?regel(esc(d.pakket.naam),eur(d.pakket.prijs)):""}${d.toilet?regel("Toilet in badkamer","inbegrepen","incl"):""}${d.bad?regel("Badmontage","inbegrepen","incl"):""}
-    ${d.upg.map(u=>regel(`${esc(u.label||(u.qty>1?u.qty+" × ":"")+u.naam)}${u.noot?`<small>${esc(u.noot)}</small>`:""}`,eur(u.som??u.qty*u.prijs))).join("")}${d.tot.k?regel("Korting","−"+eur(d.tot.k)):""}</section>
-  ${d.san.length?`<section><h3>Sanitair en tegels</h3>${d.san.map(x=>regel(`${esc(x.label)}${[x.naam,x.opm].filter(Boolean).length?`<small>${esc([x.naam,x.opm].filter(Boolean).join(" · "))}</small>`:""}`,x.later?"kiest later":x.prijs?eur((x.aantal||1)*x.prijs):esc((x.aantal>1?x.aantal+" × ":"")+(x.code||"gekozen")))).join("")}</section>`:""}
+  ${D.map((x,i)=>`<section><h3>${multi?esc(deelNaam(x,i)):"Werkzaamheden en opties"}</h3>${lijst(deelRegels(x))}
+    ${x.san.length?`<h4>Sanitair en tegels</h4>${lijst(deelSan(x))}`:""}${x.richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}</section>`).join("")}
   ${(d.plan.afspraken||"").trim()?`<section><h3>Afspraken</h3><p>${esc(d.plan.afspraken)}</p></section>`:""}
   ${(d.extra||"").trim()?`<section><h3>Opmerkingen</h3><p>${esc(d.extra)}</p></section>`:""}
-  <section class="ktot"><div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}</section>
-  ${d.richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}
+  <section class="ktot">${multi?D.map((x,i)=>regel(esc(deelNaam(x,i)),eur(x.tot),"deel")).join(""):""}<div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}</section>
   <section><h3>Voorwaarden</h3><p class="kv">${esc(VOORWAARDEN)}</p></section>`}
-function openKov(){const m=$("#kov");m.innerHTML=`<div class="kov-sheet" role="dialog" aria-modal="true" aria-label="Koopovereenkomst"><div class="kov-body">${contractHtml(docModel())}${heeftAandacht()?aandachtHtml():""}</div>
+function openKov(){const m=$("#kov");m.innerHTML=`<div class="kov-sheet" role="dialog" aria-modal="true" aria-label="Koopovereenkomst"><div class="kov-body">${contractHtml(docAll())}${heeftAandacht()?aandachtHtml():""}</div>
   <div class="kov-foot"><span class="hint">De klant leest de koopovereenkomst en geeft daarna akkoord.</span><button class="btn ghost" data-act="kovsluit">Sluiten</button><button class="btn primary" data-act="kovakkoord"${heeftAandacht()?" disabled":""}>${ic("check")} Akkoord</button></div></div>`;
   const ap=m.querySelector("#kovap");if(ap)ap.addEventListener("change",()=>{m.querySelector("[data-act=kovakkoord]").disabled=!ap.checked});
   m.hidden=false;document.body.classList.add("locked");m.querySelector(".kov-body").scrollTop=0;setTimeout(()=>m.classList.add("open"))}
@@ -1262,31 +1313,27 @@ function buildPdf(doc,nr,sig,status){
   const k=doc.klant,colW=CW/2-4,y0=y;
   const kv=(rows,x)=>{let yy=y0;rows.filter(r=>r[1]).forEach(([a,b])=>{txt(a,x,yy,{size:8.5,c:muted});const ls=pdf.splitTextToSize(pdfText(b),colW-28);pdf.setFont("helvetica","normal");pdf.setFontSize(10);color(ink);pdf.text(ls,x+28,yy);yy+=Math.max(1,ls.length)*4.3+1.2});return yy};
   const y1=kv([["Naam",k.naam],["Adres",k.adres],["Postcode",[k.postcode,k.plaats].filter(Boolean).join("  ")],["Telefoon",[k.tel1,k.tel2].filter(Boolean).join(" / ")],["E-mail",k.email],["ID-nummer",k.idnr],["Afleveradres",k.afleverIdem?"Idem":k.aflever]],M);
-  const y2=kv([["Deal",doc.deal],["Pakket",doc.pakket?.naam],["Woning",[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+k.verdieping:"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ")],["Parkeren",k.parkeren?k.parkeren+(k.parkeren==="Betaald parkeren"&&k.parkeerkosten?" ("+k.parkeerkosten+", wordt doorberekend aan de klant)":""):""],["Uitvoering",doc.plan.uitvoer]],M+CW/2+4);
+  const D=delenVan(doc),multi=D.length>1;
+  const y2=kv([[multi?"Delen":"Deal",D.map(x=>x.deal).join(" + ")],["Pakket",D.map(x=>x.pakket?.naam).filter(Boolean).join(" / ")],["Woning",[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+k.verdieping:"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ")],["Parkeren",k.parkeren?k.parkeren+(k.parkeren==="Betaald parkeren"&&k.parkeerkosten?" ("+k.parkeerkosten+", wordt doorberekend aan de klant)":""):""],["Uitvoering",doc.plan.uitvoer]],M+CW/2+4);
   y=Math.max(y1,y2);
-  // werk + opties
-  head("Werkzaamheden en opties");
+  // per deel: inhoud en aantallen, geen prijzen per regel (de klant ziet alleen het bedrag per deel en het totaal)
   const row=(a,b,o={})=>{const ls=pdf.splitTextToSize(pdfText(a),CW-40);ensure(ls.length*4.4+2);pdf.setFont("helvetica",o.b?"bold":"normal");pdf.setFontSize(10);color(o.c||ink);pdf.text(ls,M,y);txt(b,W-M,y,{b:o.b,c:o.c2||o.c||ink,align:"right"});y+=ls.length*4.4+1.6};
-  if(doc.pakket)row(doc.pakket.naam,peur(doc.pakket.prijs));
-  if(doc.toilet)row("Toilet in badkamer","inbegrepen",{c2:blue});
-  if(doc.bad)row("Badmontage","inbegrepen",{c2:blue});
-  doc.upg.forEach(u=>{row(u.label||`${u.qty>1?u.qty+" x ":""}${u.naam}`,peur(u.som??u.qty*u.prijs));if(u.noot){para(u.noot,{size:9,c:muted,w:CW-40});y+=1}});
-  if(doc.tot.k)row("Korting","- "+peur(doc.tot.k),{c2:red});
-  // sanitair
-  if(doc.san.length){head("Sanitair en tegels");
-    doc.san.forEach(x=>{const right=x.later?"kiest later":x.prijs?`${x.aantal>1?x.aantal+" x ":""}${pdfText(eurC(x.prijs))} = ${peur((x.aantal||1)*x.prijs)}`:(x.aantal>1?x.aantal+" x ":"")+(x.code||"");const desc=[x.naam,x.opm].filter(Boolean).join(" · ");
-      ensure(9);txt(x.label,M,y,{b:1});txt(right,W-M,y,{c:x.later?[154,107,0]:ink,align:"right"});y+=4.4;
-      if(desc){para(desc,{size:9,c:muted,w:CW-40});y+=1}y+=1.2})}
+  D.forEach((x,i)=>{head(multi?deelNaam(x,i):"Werkzaamheden en opties");
+    deelRegels(x).forEach(r=>{row(r.t,r.r||"",{c2:r.r==="inbegrepen"?blue:ink});if(r.noot){para(r.noot,{size:9,c:muted,w:CW-40});y+=1}});
+    if(x.san.length){y+=2;ensure(10);txt("Sanitair en tegels",M,y,{b:1,size:9,c:muted});y+=5;
+      deelSan(x).forEach(r=>{ensure(9);txt(r.t,M,y,{b:1});txt(r.r,W-M,y,{c:r.r==="kiest later"?[154,107,0]:ink,align:"right"});y+=4.4;if(r.noot){para(r.noot,{size:9,c:muted,w:CW-40});y+=1}y+=1.2})}
+    if(x.richtprijs){y+=2;para(RICHTPRIJS,{size:9});y+=1}});
   // afspraken
   if((doc.plan.afspraken||"").trim()){head("Afspraken");para(doc.plan.afspraken)}
   if((doc.extra||"").trim()){head("Opmerkingen");para(doc.extra)}
+  // overzicht per deel
+  if(multi){head("Overzicht");D.forEach((x,i)=>row(deelNaam(x,i),peur(x.tot)))}
   // totaal
   y+=8;ensure(34);pdf.setFillColor(43,46,51);pdf.roundedRect(M,y,CW,30,3,3,"F");
   txt("TOTAAL INCL. BTW",M+7,y+8,{b:1,size:8.5,c:[174,182,194]});txt(peur(doc.tot.tot),M+7,y+20,{b:1,size:22,c:[244,246,248]});
   const rr=[...(doc.tot.aan?[["Aanbetaling",peur(doc.tot.aan)]]:[]),...(doc.tot.al?[["Al betaald",peur(doc.tot.al)]]:[]),...(doc.tot.aan||doc.tot.al?[["Restbedrag",peur(Math.max(0,doc.tot.tot-Math.max(doc.tot.aan,doc.tot.al)))]]:[])];
   rr.forEach(([a,b],i)=>{txt(a,W-M-48,y+9+i*6.5,{size:9,c:[174,182,194]});txt(b,W-M-7,y+9+i*6.5,{b:1,size:10,c:[244,246,248],align:"right"})});
   y+=38;
-  if(doc.richtprijs){para(RICHTPRIJS,{size:9});y+=3}
   // voorwaarden
   para(VOORWAARDEN,{size:8,c:muted});
   // ondertekening
@@ -1545,7 +1592,11 @@ function totalCard(t){return `<div class="total"><span class="k">Totaal incl. bt
   ${t.aan?`<div class="row"><span>Aanbetaling</span><b class="num">${eur(t.aan)}</b></div>`:""}
   ${t.al?`<div class="row"><span>Al betaald in showroom</span><b class="num">${eur(t.al)}</b></div>`:""}
   ${t.aan||t.al?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}</div>`}
+function delenLijst(){const L=alleSecties(),T=totalsAll();
+  return `<div class="block"><span class="block-t">Opbouw per deel</span><div class="lines">${L.map((o,i)=>`<div class="ln"><span>${esc(deelNaam(o,i))}</span><span class="num">${eur(T.delen[i])}</span></div>`).join("")}</div></div>`}
 function pBetaling(){const t=totals(),k=S.klant;
+  if(meerdereDelen())return `${delenLijst()}${totalCard(totalsAll())}
+  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?inp("pay.korting","Korting op "+deelNaam({deal:S.deal},actiefIdx()),{type:"number",num:1,euro:1,opt:1,cls:"intern",hint:"Korting geldt per deel. Open een ander deel met Wijzig om daar korting te geven."}):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
   return `<div class="block"><span class="block-t">Opbouw</span><div class="lines">
     <div class="ln"><span>${esc(t.p?pFull(t.p):"Pakket")}</span><span class="num">${eur(t.pp)}</span></div>
     ${upgLines().map(l=>`<div class="ln"><span>${l.qty>1?l.qty+" × ":""}${esc(l.u.naam)}</span><span class="num">${eur(l.sum)}</span></div>`).join("")}
@@ -1558,14 +1609,18 @@ function pControle(){
   const sanList=sanGroups().flatMap(([,g])=>g.items.map(([key,l])=>{const s=S.san[key];return s?.mode==="weet"?`${l}: ${s.naam||s.code||"—"}${(s.aantal||1)>1?" ("+s.aantal+"×)":""}`:null}).filter(Boolean));
   const row=(lab,page,body)=>`<div class="sr"><span class="k">${lab}</span><p>${body}</p><button data-page="${page}">Wijzig</button></div>`;
   const todo=mG.filter(([p])=>p!=="controle");
-  return `<div class="sum">
+  const L=alleSecties(),a=actiefIdx(),T=totalsAll();
+  const delen=`<div class="block delen"><span class="block-t">Delen van deze order<small>Eén koopovereenkomst en één handtekening. Elk deel heeft zijn eigen prijs.</small></span>
+    <div class="dl">${L.map((o,i)=>`<div class="dr${i===a?" on":""}"><span class="dn">${i+1}</span><b>${esc(o.deal||"Nog geen deal")}</b><span class="num">${eur(T.delen?T.delen[i]:T.tot)}</span>${i===a?`<span class="hint">${L.length>1?"open":""}</span>`:`<button class="btn sm" data-deel="${i}">Wijzig</button>`}${L.length>1?`<button type="button" class="icb" data-deeldel="${i}" aria-label="Verwijder deel ${i+1}">${ic("x")}</button>`:""}</div>`).join("")}</div>
+    <button type="button" class="btn sm" data-act="deeladd">${ic("plus")} Nog een deel toevoegen</button></div>`;
+  return `${delen}${L.length>1?`<p class="hint deel-hint">Hieronder: <b>${esc(deelNaam(L[a],a))}</b>. Klik bij een ander deel op Wijzig om dat deel te bekijken.</p>`:""}<div class="sum">
     ${row("Klant","klant",`<b>${esc(k.naam)||"—"}</b>\n${esc([k.adres,[k.postcode,k.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", "))}${k.gemeente?esc(" · gemeente "+k.gemeente+(k.provincie?", "+k.provincie:"")):""}\n${esc([k.tel1,k.tel2,k.email].filter(Boolean).join(" · "))}${k.afleverIdem?"":"\nAfleveren: "+esc(k.aflever)}`)}
     ${row("Deal",pages().some(p=>p.id==="pakket")?"pakket":"deal",`${esc(S.deal)||"Nog niet gekozen"}${docModel().pakket?"\n"+esc(docModel().pakket.naam):""}`)}
     ${pages().some(p=>p.id==="opties")?row("Opties","opties",upgLines().map(l=>esc(l.label||(l.qty>1?l.qty+"× ":"")+l.u.naam)).join("\n")||"Geen"):""}
     ${row("Sanitair en tegels",pages().some(p=>p.id==="sanitair")?"sanitair":"tegels",esc(sanVol.join("\n"))||"Nog niets gekozen")}
     ${row("Planning","planning",esc([S.plan.uitvoer&&"Uitvoering "+uitvoerTxt(S.plan.uitvoer)].filter(Boolean).join("\n"))||"Nog niet gepland")}
   </div>
-  ${totalCard(t)}
+  ${totalCard(totalsAll())}
   ${dealCfg().richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}
   ${dealCfg().dkpd?`<div class="dkpd"><span class="ico">${ic("cal")}</span><div><b>Inmeting via DKPD</b><small>Na het plaatsen van de order de inmeting aanvragen bij DKPD.</small></div><a class="btn sm" href="${DKPD_URL}" target="_blank" rel="noopener">DKPD-formulier openen</a></div>`:""}
   ${todo.length?`<div class="todo"><b>Nog nodig voor een getekende order</b><div>${todo.map(([p,l])=>`<button data-page="${p}">${esc(l)}</button>`).join("")}</div></div>`:""}
@@ -1703,7 +1758,7 @@ function geenMargeTekst(){const md=dealCfg().model,t=totals();
   if(!t.p)return "Kies eerst een pakket en de prijs voor de klant.";
   if(!(S.klant.budget>0))return "Vul eerst de prijs voor de klant in (bij Pakket en prijs).";
   return "Het gekozen pakket heeft nog geen prijs in Airtable. Zodra die er staat, zie je hier de marge."}
-function margePop(){const t=totals(),m=t.m;
+function margePop(){const t=totalsAll(),m=t.m;
   if(m.lvl==="none")return `<div class="mgp-h"><i data-lvl="none"></i><b>Nog geen marge</b></div><p>${geenMargeTekst()}</p>`;
   const pos=Math.max(0,Math.min(100,m.pct*100)),need=r=>Math.ceil(m.base/(1-r)/50)*50;
   const tip=m.lvl==="red"?`Voor 30% is minstens <b>${eur(need(MARGE.laag))}</b> nodig.`:m.lvl==="yellow"?`Voor 50% is <b>${eur(need(MARGE.goed))}</b> nodig.`:"Boven de 50%. Prima prijs.";
@@ -1772,7 +1827,7 @@ function renderVis(){
 function renderBon(){patch($("#bon"),`<span class="grab"></span><button class="btn sm close" data-act="closebon">Klaar</button>${bathroomHtml(false)}`)}
 function renderFoot(){
   $("#foot").hidden=!inFlow();if(!inFlow())return;
-  const t=totals(),i=curIdx(),p=pages()[i],last=i===pages().length-1,miss=pageMissing(p),warned=warnFor===p.id&&miss.length,mG=missing("Getekend");
+  const t=totalsAll(),i=curIdx(),p=pages()[i],last=i===pages().length-1,miss=pageMissing(p),warned=warnFor===p.id&&miss.length,mG=missing("Getekend");
   const next=last?`<button class="btn primary next" data-submit="Getekend" ${busy||!data.live||mG.length?"disabled":""}>${busy?"Opslaan…":(S.editId?"Opslaan":"Order plaatsen")}</button>`
     :`<button class="btn primary next" data-act="next">Verder ${ic("chev")}</button>`;
   const sub=warned?`<span class="w">Nog leeg: ${esc(miss.map(m=>m[1]).join(", "))}</span>`
@@ -1787,7 +1842,7 @@ function renderView(){
   else if(S.page==="orders")h=pOrders();
   else if(S.page==="beheer")h=pBeheer();
   else{const p=curPage();
-    h=`<div class="page"><div class="ph-head">${UI.km?`<span class="km-pill">${ic("eye")} Klantweergave</span>`:""}<div class="eyebrow">${esc(faseNaam(p.phase))} <span>· stap ${curIdx()+1} van ${pages().length}</span></div><h1>${h1Of(p)}</h1>${p.lead?`<p class="lead">${p.lead}</p>`:""}</div>
+    h=`<div class="page"><div class="ph-head">${UI.km?`<span class="km-pill">${ic("eye")} Klantweergave</span>`:""}<div class="eyebrow">${meerdereDelen()&&DEEL_PAGINAS.has(p.id)?`<b class="deel-tag">${esc(deelNaam({deal:S.deal},actiefIdx()))}</b> `:""}${esc(faseNaam(p.phase))} <span>· stap ${curIdx()+1} van ${pages().length}</span></div><h1>${h1Of(p)}</h1>${p.lead?`<p class="lead">${p.lead}</p>`:""}</div>
     ${conn.state==="error"?`<div class="note err"><span><b>Airtable niet bereikbaar.</b> ${esc(conn.err)}</span><button class="btn sm" data-act="reload">Opnieuw</button></div>`:""}${p.view()}</div>`}
   const view=$("#view");
   if(S.page!==lastView){view.innerHTML=h;lastView=S.page;if(!vtRunning&&!reduceMotion()){const pg=view.querySelector(".page");pg?.setAttribute("data-dir",navDir);pg?.classList.add("anim")}}
@@ -1804,7 +1859,7 @@ function renderDupe(){const el=$("#dupe");if(!el)return;const r=dupe.items[0];
   el.innerHTML=r&&!S.klant.relatieId?`<div class="note"><span><b>Bestaat deze klant al?</b> ${esc(r.naam)}${r.code?" ("+esc(r.code)+")":""}, ${esc([r.email,r.tel].filter(Boolean).join(" · "))}</span><button class="btn sm dark" data-dupe="${r.id}">Koppelen</button></div>`:""}
 function countUp(){
   const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const t=totals().tot,from=lastTot;lastTot=t;
+  const t=totalsAll().tot,from=lastTot;lastTot=t;
   if(reduce||from==null||from===t)return;
   const els=[...document.querySelectorAll(".summary .tot-v, .bar .tot-v")],t0=performance.now();
   const tick=now=>{const k=Math.min(1,(now-t0)/550),e=1-Math.pow(1-k,3),v=from+(t-from)*e;els.forEach(el=>el.textContent=eur(v));if(k<1)requestAnimationFrame(tick)};
@@ -1895,7 +1950,9 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&inFlow()&&e.target.tagName==="INPUT"&&e.target.type!=="search"&&!e.target.dataset.prodq&&!e.isComposing){e.preventDefault();tryNext()}});
 document.addEventListener("click",e=>{
   const b=e.target.closest("button,[data-act]");if(!b||b.disabled)return;const d=b.dataset;
-  if(d.page){go(d.page);return}
+  if(d.deel!=null){wisselDeel(+d.deel);return}
+  if(d.deeldel!=null){deelVerwijderen(+d.deeldel);return}
+  if(d.page){if(d.page.startsWith("deel:")){const [,i,pg]=d.page.split(":");wisselDeel(+i,pg);return}go(d.page);return}
   if(d.deal){S.deal=d.deal;save();render();setTimeout(()=>{if(S.page==="deal"){const ps=pages();go(ps[ps.findIndex(p=>p.id==="deal")+1].id)}},420);return}
   if(d.set==="sigMode"){if(S.sigMode!==d.val){S.sigMode=d.val;S.sig="";if(d.val==="type"){if(!S.sigText)S.sigText=S.klant.naam||"";save();render();renderTypedSig();return}}save();render();return}
   if(d.sigfont!=null){S.sigFont=+d.sigfont;save();renderTypedSig();return}
@@ -1984,7 +2041,8 @@ document.addEventListener("click",e=>{
     case "pinwijzig":pinWijzigen();break;
     case "gkvraag":vraagGoedkeuring();break;
     case "kovsluit":sluitKov();break;
-    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});break}}S.akkoord=true;S.akkoordTot=totals().tot;save();sluitKov();render();break;
+    case "deeladd":deelToevoegen();break;
+    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});break}}S.akkoord=true;S.akkoordTot=totalsAll().tot;save();sluitKov();render();break;
     case "bijlretry":if(result)bijlUpload(result);break;
     case "dupklant":{if(!result)break;const r=result;b.disabled=true;(async()=>{let rel=r.doc.klant.relatieId||null;
       try{if(!rel){const st=await api("orderStatus",{id:r.id});rel=st.relatie||null}}catch{}
