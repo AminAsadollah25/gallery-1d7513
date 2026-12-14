@@ -1018,7 +1018,7 @@ function orderFields(status){
   const d=docModel(),k=d.klant,f={},put=(id,v)=>{if(v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))f[id]=v},clr=id=>{f[id]=null};
   put(ORD.omschrijving,dealCfg().model==="badkamer"?`Badkamer ${d.pakket?.code||""} – ${k.naam.trim()}`:`${S.deal} – ${k.naam.trim()}`);
   put(ORD.status,status);put(ORD.verkoper,d.verkoper);put(ORD.orderdatum,d.datum);
-  k.relatieId?put(ORD.relatie,[k.relatieId]):S.editId&&(f[ORD.relatie]=[]);
+  if(k.relatieId)put(ORD.relatie,[k.relatieId]); // nooit leegmaken bij bewerken: de server bewaakt de bestaande koppeling
   const txt=(id,v)=>{v=String(v||"").trim();v?put(id,v):S.editId&&clr(id)};
   txt(ORD.klantnaam,k.naam);txt(ORD.adres,k.adres);txt(ORD.postcode,k.postcode);txt(ORD.plaats,k.plaats);txt(ORD.tel1,k.tel1);txt(ORD.tel2,k.tel2);txt(ORD.email,k.email);txt(ORD.idnr,k.idnr);
   txt(ORD.aflever,k.afleverIdem?"":k.aflever);

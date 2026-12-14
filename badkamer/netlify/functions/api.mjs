@@ -279,6 +279,10 @@ const actions = {
         Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: m, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
       }
     }
+    // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
+    // en het formulier weet dat bij het bewerken niet altijd
+    const REL = "fldzdF2SMp78jWJCC";
+    if (bestaand && Array.isArray(f[REL]) && !f[REL].length && (bestaand.fields?.[REL] || []).length) delete f[REL];
     // Wijziging van een getekende order: oude waarden bewaren in 'Wijzigingen' (nieuwste bovenaan)
     if (bestaand && bestaand.fields?.[O.status] === "Getekend") {
       const regel = wijzigRegel(bestaand.fields, f, u.naam || "onbekend");
