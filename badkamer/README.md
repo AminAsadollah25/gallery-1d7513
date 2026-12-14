@@ -20,6 +20,24 @@ Verkoopformulier voor De Badkamer Expert. Leest en schrijft direct in Airtable
    - `ACCESS_CODE` = noodcode voor beheer (alleen voor jezelf bewaren)
 4. Deploy.
 
+## Online zetten op gewone webhosting (mijndomein, PHP)
+
+Dezelfde app zonder Netlify: `php/api.php` doet precies hetzelfde als de Netlify-functie
+(zelfde acties, zelfde controles, zelfde Airtable-aanroepen).
+
+1. `./build-mijndomein.sh` → map `dist-mijndomein/` en `dist-mijndomein.zip`
+   (index.html, logo, api.php, .htaccess, data/).
+2. Maak in mijndomein een **subdomein** (bijv. `verkoop.jouwdomein.nl`) met **SSL aan** en PHP 8.1 of nieuwer.
+3. Zet de inhoud van `dist-mijndomein/` in de map van dat subdomein (File Manager of FTP).
+   Let op: `.htaccess` begint met een punt en is soms verborgen.
+4. Kopieer `config.sample.php` naar `config.php` en vul `airtable_token` en `access_code` in.
+   Beter nog: zet het als `badkamer-config.php` één map hoger, buiten de website-map.
+5. Open het subdomein en log in. Werkt `/api` niet, controleer dan of `.htaccess` er staat.
+
+Wat `.htaccess` doet: altijd https, `/api` → `api.php`, en `config.php` en `data/` zijn niet van buitenaf te openen.
+In `data/` bewaart api.php alleen tijdelijke dingen (mislukte inlogpogingen, gebruikte authenticator-codes),
+met gehashte sleutels.
+
 ## Inloggen en beheer
 - Iedereen logt in met een **persoonlijke code** uit de tabel *Badkamer verkopers*.
   De naam van de verkoper komt van de code en staat vast op de order.

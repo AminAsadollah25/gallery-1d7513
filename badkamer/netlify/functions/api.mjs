@@ -539,7 +539,7 @@ export default async (req) => {
   fails.delete(ip);
   let body;
   try { body = await req.json() } catch { return json(400, { code: "bad_request", message: "Ongeldig verzoek." }) }
-  const fn = actions[body?.action];
+  const fn = Object.hasOwn(actions, String(body?.action)) ? actions[body.action] : null;
   if (!fn) return json(400, { code: "bad_request", message: "Onbekende actie." });
   try { return json(200, await fn(body.payload || {}, u)) }
   catch (e) {

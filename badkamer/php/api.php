@@ -1,0 +1,655 @@
+<?php
+// Kleine server tussen het verkoopformulier en Airtable (PHP-versie voor gewone webhosting, zoals mijndomein).
+// Doet precies hetzelfde als netlify/functions/api.mjs.
+// De Airtable-sleutel staat alleen in config.php op de server, nooit in de browser.
+// Alleen de acties hieronder zijn toegestaan; andere tabellen (zoals Sync instellingen) zijn niet bereikbaar.
+// Iedereen logt in met een persoonlijke code uit "Badkamer verkopers". Verkopers zien alleen hun eigen orders;
+// beheerders zien alles en beheren de verkopers. access_code (config.php) is de noodcode voor beheer.
+
+declare(strict_types=1);
+ini_set('display_errors', '0');
+ini_set('serialize_precision', '-1');
+
+// ---------- instellingen ----------
+function laadConfig(): array {
+  foreach ([dirname(__DIR__) . '/badkamer-config.php', __DIR__ . '/config.php'] as $f) {
+    if (is_file($f)) { $c = require $f; if (is_array($c)) return $c; }
+  }
+  return [];
+}
+$CFG = laadConfig();
+define('TOKEN', (string)($CFG['airtable_token'] ?? getenv('AIRTABLE_TOKEN') ?: ''));
+define('ACCESS_CODE', (string)($CFG['access_code'] ?? getenv('ACCESS_CODE') ?: ''));
+define('BASE', (string)($CFG['airtable_base'] ?? 'apprg09P0WXuq0rzl'));
+define('API_URL', rtrim((string)($CFG['api_url'] ?? 'https://api.airtable.com/v0'), '/'));
+define('CONTENT_URL', rtrim((string)($CFG['content_url'] ?? 'https://content.airtable.com/v0'), '/'));
+define('DATA_DIR', (string)($CFG['data_dir'] ?? (__DIR__ . '/data')));
+
+const T = [
+  'rel' => 'tblxZx3pO1pt37SZG', // Relaties
+  'art' => 'tblflzdxZAO4aCgVu', // Artikelen
+  'pak' => 'tblHEO5vWtnSA4kVr', // Badkamer pakketten
+  'upg' => 'tblElNRfyMPz3KzmX', // Badkamer upgrades
+  'ord' => 'tbl0vRCH72NdNOW2M', // Badkamer orders
+  'reg' => 'tblaFJnyCVwAJx4UT', // Badkamer orderregels
+  'lev' => 'tblWnJXRB591VAfD1', // Badkamer leveranciers
+  'ond' => 'tblCICnqPvxnwgIMp', // Badkamer onderdelen
+  'vk'  => 'tblnRzUX5noE9m9tI', // Badkamer verkopers
+];
+const VK = ['pin' => 'fldARAfnb2znxUPll', 'pinNodig' => 'fld0FbGqHdULl25J1', 'totp' => 'fldmsWgatOTYF6qbZ', 'totpActief' => 'fldzP3GcWbJ5fSVkW', 'naam' => 'fld6VmxLgstYALSw8', 'code' => 'fldLhe0vT5aprB2wa', 'rol' => 'fldQ7HNWhZAdXdYvb', 'actief' => 'fldDUXrwsAlKyAtyQ', 'email' => 'fldTQS1d1uJhh7f9q', 'tel' => 'fldl1SX4CC5Dr1wO0', 'login' => 'fldxTp7YHGFNuvtaX', 'codeDatum' => 'fld1G8plSczHUdaPS', 'opslag' => 'fldan2J4zfwdbTHwW'];
+// Prijsopslag van de verkoper (bijv. 10 = alle prijzen die hij ziet 10% hoger, voor zijn commissie), vastgelegd op de order
+const ORD_OPSLAG = 'fldsobgilMgmYtf4k';
+function opslagVan($v): int { $n = (int)round(is_numeric($v) ? (float)$v : 0); return $n > 0 && $n <= 50 ? $n : 0; }
+// Goedkeuring bij een marge onder MIN_MARGE
+const GK = ['status' => 'fldPh2hoNWj25e4CZ', 'marge' => 'fldZw5cPoH0mAxyoR', 'door' => 'fldd1qrripmYD4ipI', 'op' => 'fldXG6abccDsMUKD2', 'reactie' => 'fldYfSwgxFjcZtXUt', 'reden' => 'fld54kzLI9JV676mZ'];
+const MARGE_VELD = 'fldNzctp3jsuKfwdJ';
+const MIN_MARGE = 0.35;
+const O = ['verkoper' => 'fld6xoOuZha6Yexij', 'verkoperId' => 'fldPd1GRu4Kd2vjQS', 'status' => 'fldhkfLpjUt04onwS', 'exactId' => 'fld39NWuhp7DKmrus'];
+// Velden voor het beheer-dashboard (geen handtekening of formulierdata: die zijn groot)
+const ORD_ADMIN = ['fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
+const REL_FIELDS = ['fldcuASIPQCUQei30', 'fldhPuYjCpknPiYF5', 'fldT8we6MEL43xbWY', 'fldC0989e2hSnyG0q', 'fldBbEI9mqzDExPbZ', 'fld0V1vNSde0OdAxr', 'fldsWFkhGBxRSpofv'];
+const ART_FIELDS = ['fldrHdHMKvcA6PX4I', 'fldonc2CQ6CNu6UHI', 'fldf6c1D4Ebqx4zdY', 'fld66bhS7SRJYI39U', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fldNnCssSRAIMsf2s',
+  'fldNms45idhAUF0Io', 'fld5fXIftmkG98ewX', 'fldQjiD72IDUhxHO6', 'fldhTaQuBGOBGlgb5']; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
+const PAK_FIELDS = ['fldnG4eQgqAsOJagG', 'fldetoKVHYvjNznUh', 'fldHlGFEo1nqxCtEe', 'fldnXAJnpqT1O64uW', 'fldKI0TAQwQv4v6tK', 'fld9XRHFtLPfh1m3Z', 'fldjykmKI8oa8Npq6', 'fldKNIzZpisWllX38', 'fldDQa6SKW3D2F50k', 'fldS6b5ve0WtMXNEs'];
+const UPG_FIELDS = ['fldRaFahswCddshXf', 'fldAAC4Ezm2nJ0l63', 'fldcq0UCLYpTog1fr', 'fldmupd1lBOG6Qsej', 'fldFDFgr1hAjBCFuj', 'fldUiwjN9eW7eJTTP', 'fldbaFO0qFczWU9Vl', 'fldFyCNPwExbJG5qy', 'fldIsPzOIRrO5sBoC'];
+// Velden die het formulier in Badkamer orders mag schrijven
+const ORD_WRITE = ['fld58xv4BZ5lPeouo', 'fldB9O0Qxsr2gVHqX', 'fldrgrJHxWSmosXbp', 'fldiDBi7XYLCRW67e', 'fldZzg4VXEmebQ5Ds', 'fldhXK1WwQLKTOuYl', 'fldrPAOHI5yTrlGhH', 'fldZml0moCee9wDm4', 'fldhkfLpjUt04onwS', 'fld6xoOuZha6Yexij', 'fldAI9KgGanil4f17', 'fldzdF2SMp78jWJCC', 'fldrI2vyYjR0uCEJw', 'fldVaakhfS7FR5nIg', 'fld4av3cWJCzsBFup', 'fldZjfxnENfLIJpzG', 'fldtjawfpDu2cE54a', 'fldZYZ4FTwjynF6Lh', 'fldvEDw2nDPaMpVWj', 'fldycdxAzfuHVm9pu', 'fldU9SPTvaZpm8JfL', 'fldDszrRvki1F99dt', 'fldUzk8Gz0wdOWuvW', 'fldTYBXzLGSzeYTgk', 'fldnash9dvP6cCBxv', 'fldPv2MVjO8CGYNAx', 'fldl0LEfTekP5Xomq', 'fldrshouPbhAoWGvS', 'fldKWzFZQJnjofO6z', 'fldJ3VQsBPSW6ME8f', 'fldX313TIfcL8H5KP', 'fldE4mhMCb9lhqYY2', 'fldYdNEpk7qan0wif', 'fldEexHOijIkBVBK1', 'fldSUEJeMM83KFVNc', 'fldJwcYL3itv3lt8I', 'fldzXsLlw4hq5IfQf', 'fldPA13g3eKW09xA7', 'fld37fz81UfoWYsb8', 'fldLXVVNPpDnLghZO', 'fldXZMwv3gWFbZUmv', 'fldxWZWqgOxRXLNU5', 'fldYLjfuFZ73YOo1n', 'fldeYw0PvEml1JcJt', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fld54kzLI9JV676mZ'];
+const ORD_READ = ['fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldPd1GRu4Kd2vjQS', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldlDVzaCDy9mCtQH', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fldXZMwv3gWFbZUmv', 'fld6xoOuZha6Yexij', 'fldeYw0PvEml1JcJt', 'fldYLjfuFZ73YOo1n', 'fld5t6II9cqH4Erpe', 'fldZjfxnENfLIJpzG'];
+const REG_WRITE = ['fldIFUxv4vB0WHb63', 'fldjtj1MRoqJDl32e', 'fldfkqPrjBLHn8bve', 'fldmLe18tpTrsBqjU', 'fldZuTFQlv4OGlK4b', 'fldociuEcgRvHyERC', 'fldee4jj5m3NEdXB7', 'fldU7D2ngw3UhFLrt', 'fldVO5mxqJrAjGdyv', 'fld52sdBnQBkbkbov', 'fldDuNjSVTjYSPflP', 'fldUsIrhfylzAbfwJ'];
+
+class Fail extends Exception {
+  public int $status; public string $errCode;
+  function __construct(int $status, string $code, string $message) { parent::__construct($message); $this->status = $status; $this->errCode = $code; }
+}
+function antwoord(int $status, $body): void {
+  http_response_code($status);
+  header('content-type: application/json');
+  header('cache-control: no-store');
+  echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+// Leeg object blijft een object in JSON (anders wordt het [])
+function obj($a) { return is_array($a) && !$a ? new stdClass : $a; }
+function nuIso(): string { return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'); }
+function nuMs(): float { return microtime(true) * 1000; }
+function isNum($v): bool { return is_int($v) || is_float($v); }
+
+// ---------- kleine opslag op schijf (vervangt het geheugen van de Netlify-functie) ----------
+// Bewaart mislukte inlogpogingen, PIN-pogingen, gebruikte authenticator-codes en een korte cache van inlogcodes.
+function staat(callable $fn) {
+  if (!is_dir(DATA_DIR)) @mkdir(DATA_DIR, 0700, true);
+  $file = DATA_DIR . '/staat.json';
+  $h = @fopen($file, 'c+');
+  if (!$h) return $fn([])[1];
+  flock($h, LOCK_EX);
+  $s = json_decode((string)stream_get_contents($h), true);
+  if (!is_array($s)) $s = [];
+  [$s2, $res] = $fn($s);
+  if ($s2 !== null) {
+    // Oude gegevens opruimen (ouder dan 15 minuten)
+    $grens = nuMs() - 15 * 60000;
+    foreach (['fails', 'pinFails', 'usedTotp', 'users'] as $k) {
+      foreach (($s2[$k] ?? []) as $kk => $v) { $t = is_array($v) ? ($v['t'] ?? 0) : $v; if ($t < $grens) unset($s2[$k][$kk]); }
+    }
+    ftruncate($h, 0); rewind($h); fwrite($h, json_encode($s2));
+  }
+  flock($h, LOCK_UN); fclose($h);
+  return $res;
+}
+
+// ---------- Airtable ----------
+function queryString(array $q): string {
+  $p = [];
+  foreach ($q as $k => $v) {
+    if (is_array($v)) { foreach ($v as $x) $p[] = rawurlencode((string)$k) . '=' . rawurlencode((string)$x); }
+    elseif ($v !== null) $p[] = rawurlencode((string)$k) . '=' . rawurlencode(is_bool($v) ? ($v ? 'true' : 'false') : (string)$v);
+  }
+  return $p ? '?' . implode('&', $p) : '';
+}
+function http(string $method, string $url, $body = null, int $timeout = 25): array {
+  $ch = curl_init($url);
+  $h = ['Authorization: Bearer ' . TOKEN, 'content-type: application/json'];
+  curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 10]);
+  if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+  $txt = curl_exec($ch);
+  if ($txt === false) { curl_close($ch); throw new Fail(503, 'server_unavailable', 'Airtable is niet bereikbaar.'); }
+  $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+  curl_close($ch);
+  return [$status, (string)$txt];
+}
+function at(string $method, string $path, array $opt = []) {
+  $url = API_URL . '/' . BASE . '/' . $path . queryString($opt['query'] ?? []);
+  [$status, $txt] = http($method, $url, array_key_exists('body', $opt) ? $opt['body'] : null);
+  $data = json_decode($txt, true);
+  if (!is_array($data)) $data = [];
+  if ($status < 200 || $status >= 300) {
+    $e = $data['error'] ?? null;
+    $msg = is_array($e) ? ($e['message'] ?? $e['type'] ?? json_encode($e)) : ($e ?: "HTTP $status");
+    if ($status === 429 || $status >= 500) throw new Fail(503, 'server_unavailable', (string)$msg);
+    throw new Fail(502, 'tool_error', (string)$msg);
+  }
+  return $data;
+}
+function out(array $r): array { $o = ['id' => $r['id'] ?? null]; if (isset($r['createdTime'])) $o['createdTime'] = $r['createdTime']; $o['cellValuesByFieldId'] = obj($r['fields'] ?? []); return $o; }
+function cells(array $r): array { $c = $r['cellValuesByFieldId']; return is_array($c) ? $c : (array)$c; }
+function lijst(string $table, array $query): array {
+  $res = at('GET', $table, ['query' => array_merge(['returnFieldsByFieldId' => 'true'], $query)]);
+  return array_map('out', $res['records'] ?? []);
+}
+function listAll(string $table, array $query, int $max = 3000): array {
+  $all = []; $offset = null;
+  do {
+    $q = array_merge(['returnFieldsByFieldId' => 'true', 'pageSize' => 100], $query);
+    if ($offset) $q['offset'] = $offset;
+    $res = at('GET', $table, ['query' => $q]);
+    $all = array_merge($all, array_map('out', $res['records'] ?? [])); $offset = $res['offset'] ?? null;
+  } while ($offset && count($all) < $max);
+  return $all;
+}
+
+// Zoektekst veilig in een Airtable-formule zetten
+function str($s): string { return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], (string)$s) . '"'; }
+// Telefoonnummer: alleen cijfers, zonder 0031/+31/0 vooraan, zodat 06…, +316… en 00316… elkaar vinden
+function phoneDigits($s): string {
+  $d = preg_replace('/\D/', '', (string)$s);
+  if (str_starts_with($d, '0031')) $d = substr($d, 4);
+  elseif (str_starts_with($d, '31') && strlen($d) >= 11) $d = substr($d, 2);
+  if (str_starts_with($d, '0') && strlen($d) >= 9) $d = substr($d, 1);
+  return $d;
+}
+function terms($q): array {
+  $s = mb_substr(trim(mb_strtolower((string)($q ?? ''))), 0, 100);
+  if (preg_match('/^[\d\s+()\-\/.]+$/', $s) && strlen(preg_replace('/\D/', '', $s)) >= 9) return [phoneDigits($s)];
+  $ts = array_slice(array_values(array_filter(preg_split('/\s+/u', $s), fn($t) => $t !== '')), 0, 5);
+  return array_map(function ($t) { $d = preg_replace('/\D/', '', $t); return preg_match('/^[\d+()\-\/.]+$/', $t) && strlen($d) >= 3 ? $d : $t; }, $ts);
+}
+function allIn(string $hay, array $ts): string { return 'AND(' . implode(',', array_map(fn($t) => 'FIND(' . str($t) . ",$hay)", $ts)) . ')'; }
+function isRec($v): bool { return is_string($v) && preg_match('/^rec[A-Za-z0-9]{14}$/', $v) === 1; }
+
+// ---------- inloggen ----------
+function normCode($c): string { return substr(preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($c ?? ''))), 0, 32); }
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // zonder 0/O, 1/I/L
+function newCode(): string {
+  $s = ''; foreach (str_split(random_bytes(8)) as $b) $s .= CODE_CHARS[ord($b) % strlen(CODE_CHARS)];
+  return substr($s, 0, 4) . '-' . substr($s, 4);
+}
+function vkUser(array $r): array { $f = $r['fields'] ?? []; return ['id' => $r['id'], 'naam' => $f[VK['naam']] ?? '', 'rol' => $f[VK['rol']] ?? 'Verkoper', 'pinNodig' => !empty($f[VK['pinNodig']]), 'opslag' => opslagVan($f[VK['opslag']] ?? 0)]; }
+function whoIs($rawCode): ?array {
+  $code = normCode($rawCode);
+  if ($code === '') return null;
+  if ($code === normCode(ACCESS_CODE)) return ['id' => null, 'naam' => 'Beheer', 'rol' => 'Beheerder', 'nood' => true, 'pinNodig' => false, 'opslag' => 0];
+  $key = hash('sha256', $code);
+  $c = staat(fn($s) => [null, $s['users'][$key] ?? null]);
+  if ($c && nuMs() - $c['t'] < 30000) return $c['user'];
+  $res = at('GET', T['vk'], ['query' => [
+    'returnFieldsByFieldId' => 'true', 'maxRecords' => 1, 'fields[]' => [VK['naam'], VK['rol'], VK['pinNodig'], VK['opslag']],
+    'filterByFormula' => 'AND({Actief},REGEX_REPLACE(UPPER({Code}&""),"[^A-Z0-9]","")=' . str($code) . ')',
+  ]]);
+  $recs = $res['records'] ?? [];
+  $user = $recs && !empty($recs[0]['fields'][VK['naam']]) ? vkUser($recs[0]) : null;
+  staat(function ($s) use ($key, $user) { $s['users'][$key] = ['user' => $user, 't' => nuMs()]; return [$s, null]; });
+  return $user;
+}
+function wisUserCache(): void { staat(function ($s) { $s['users'] = []; return [$s, null]; }); }
+function isAdmin(?array $u): bool { return ($u['rol'] ?? '') === 'Beheerder'; }
+
+// ---------- Google Authenticator (TOTP, RFC 6238) ----------
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32enc(string $buf): string { $bits = 0; $val = 0; $o = ''; foreach (str_split($buf) as $ch) { $val = (($val << 8) | ord($ch)) & 0xffff; $bits += 8; while ($bits >= 5) { $o .= B32[($val >> ($bits - 5)) & 31]; $bits -= 5; } } if ($bits > 0) $o .= B32[($val << (5 - $bits)) & 31]; return $o; }
+function b32dec($s): string { $bits = 0; $val = 0; $o = ''; foreach (str_split(preg_replace('/[^A-Z2-7]/', '', strtoupper((string)$s))) as $ch) { if ($ch === '') continue; $val = (($val << 5) | strpos(B32, $ch)) & 0xffff; $bits += 5; if ($bits >= 8) { $o .= chr(($val >> ($bits - 8)) & 255); $bits -= 8; } } return $o; }
+function totpAt(string $secret, int $counter): string {
+  $h = hash_hmac('sha1', pack('J', $counter), b32dec($secret), true);
+  $o = ord($h[19]) & 15;
+  $n = unpack('N', substr($h, $o, 4))[1] & 0x7fffffff;
+  return str_pad((string)($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+function totpOk($secret, $code): bool {
+  $code = preg_replace('/\D/', '', (string)($code ?? ''));
+  if (!$secret || strlen($code) !== 6) return false;
+  $c = intdiv((int)floor(nuMs()), 30000);
+  foreach ([0, -1, 1] as $d) {
+    if (!hash_equals(totpAt((string)$secret, $c + $d), $code)) continue;
+    $key = hash('sha256', $secret . ':' . ($c + $d));
+    // Een code werkt maar één keer
+    $nieuw = staat(function ($s) use ($key) { if (isset($s['usedTotp'][$key])) return [null, false]; $s['usedTotp'][$key] = nuMs(); return [$s, true]; });
+    if ($nieuw) return true;
+  }
+  return false;
+}
+// Welke beheerder hoort bij deze code? (alle actieve beheerders met een actieve authenticator)
+function totpBeheerder($code): ?string {
+  $recs = lijst(T['vk'], ['filterByFormula' => 'AND({Actief},{Rol}="Beheerder",{Authenticator actief})', 'fields[]' => [VK['naam'], VK['totp']]]);
+  foreach ($recs as $r) { $c = cells($r); if (totpOk($c[VK['totp']] ?? null, $code)) return $c[VK['naam']] ?? null; }
+  return null;
+}
+function newPin(): string { return str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT); }
+function mustAdmin(array $u): void { if (!isAdmin($u)) throw new Fail(403, 'forbidden', 'Alleen voor beheerders.'); }
+// Een verkoper mag alleen zijn eigen orders zien en wijzigen
+function mustOwn(array $u, ?array $fields): void {
+  if (isAdmin($u)) return;
+  if (!$fields || ($fields[O['verkoperId']] ?? null) !== $u['id']) throw new Fail(403, 'forbidden', 'Deze order is van een andere verkoper.');
+}
+// Geschiedenis bij wijzigingen van getekende orders: oude waarden en oude PDF's bewaren, niets gaat verloren
+const HIST = ['wijzigingen' => 'fld4YG1SQMDZ0z1zq', 'oudeVersies' => 'fldfkGmRYq5fq8zBm'];
+const HIST_VELDEN = [
+  ['fldYdNEpk7qan0wif', 'totaal', 'eur'], ['fldE4mhMCb9lhqYY2', 'korting', 'eur'], ['fldZml0moCee9wDm4', 'omschrijving', ''],
+  ['fldPv2MVjO8CGYNAx', 'deal', ''], ['fldrI2vyYjR0uCEJw', 'klantnaam', ''], ['fldVaakhfS7FR5nIg', 'adres', ''], ['fld4av3cWJCzsBFup', 'postcode', ''],
+  ['fldZjfxnENfLIJpzG', 'plaats', ''], ['fldtjawfpDu2cE54a', 'telefoon', ''], ['fldvEDw2nDPaMpVWj', 'e-mail', ''], ['fldJwcYL3itv3lt8I', 'uitvoerperiode', ''],
+];
+function nlTijd(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('j-n-Y, H:i'); }
+// Getal zoals toLocaleString("nl-NL"): punt voor duizendtallen, komma, hoogstens 3 decimalen
+function nlGetal($v): string {
+  $n = (float)$v; $s = number_format(abs($n), 3, ',', '.'); $s = rtrim(rtrim($s, '0'), ',');
+  return ($n < 0 && $s !== '0' ? '-' : '') . $s;
+}
+function jsString($v): string {
+  if (is_bool($v)) return $v ? 'true' : 'false';
+  if (is_float($v) && floor($v) == $v && abs($v) < 1e15) return (string)(int)$v;
+  return (string)$v;
+}
+function toon($v, string $t): string {
+  if ($v === null || $v === '') return 'leeg';
+  if ($t === 'eur') return '€ ' . nlGetal($v);
+  if (is_array($v)) return array_key_exists('name', $v) ? jsString($v['name']) : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  return jsString($v);
+}
+function wijzigRegel(array $oud, array $nieuw, string $wie): string {
+  $d = [];
+  foreach (HIST_VELDEN as [$id, $label, $t]) {
+    if (!array_key_exists($id, $nieuw)) continue;
+    $a = toon($oud[$id] ?? null, $t); $b = toon($nieuw[$id], $t);
+    if ($a !== $b) $d[] = "$label: $a → $b";
+  }
+  return $d ? nlTijd() . " · $wie: " . implode('; ', $d) : '';
+}
+
+function getOrder(array $u, $id): array {
+  if (!isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige order.');
+  $r = at('GET', T['ord'] . '/' . $id, ['query' => ['returnFieldsByFieldId' => 'true']]);
+  mustOwn($u, $r['fields'] ?? []);
+  return $r;
+}
+function sellerOut(array $r): array {
+  $c = cells($r);
+  return ['id' => $r['id'], 'naam' => $c[VK['naam']] ?? '', 'code' => $c[VK['code']] ?? '', 'rol' => $c[VK['rol']] ?? 'Verkoper',
+    'actief' => !empty($c[VK['actief']]), 'email' => $c[VK['email']] ?? '', 'tel' => $c[VK['tel']] ?? '',
+    'login' => $c[VK['login']] ?? null, 'codeDatum' => $c[VK['codeDatum']] ?? null,
+    'pin' => $c[VK['pin']] ?? '', 'pinNodig' => !empty($c[VK['pinNodig']]), 'totpActief' => !empty($c[VK['totpActief']]), 'opslag' => opslagVan($c[VK['opslag']] ?? 0)];
+}
+function pick($fields, array $allowed): array {
+  if (!is_array($fields)) throw new Fail(400, 'bad_request', 'Geen velden.');
+  foreach ($fields as $k => $v) if (!in_array((string)$k, $allowed, true)) throw new Fail(400, 'bad_request', "Veld $k mag niet worden geschreven.");
+  return $fields;
+}
+function velden(array $r, array $keys): array {
+  $o = []; foreach ($keys as $k) if (isset($r['fields'][$k]) || (array_key_exists($k, $r['fields'] ?? []) && $r['fields'][$k] !== null)) $o[$k] = $r['fields'][$k];
+  return $o;
+}
+function uploadNaarAirtable(string $id, string $veld, string $contentType, string $data, string $name, string $fout): void {
+  [$status, $txt] = http('POST', CONTENT_URL . '/' . BASE . "/$id/$veld/uploadAttachment", ['contentType' => $contentType, 'file' => $data, 'filename' => $name], 60);
+  if ($status < 200 || $status >= 300) throw new Fail(502, 'tool_error', $fout . mb_substr($txt, 0, 200));
+}
+function schoneNaam($s, string $standaard): string { $n = mb_substr(preg_replace('/[^\w .,()\-]/', '', (string)($s ?? '')), 0, 120); return $n !== '' ? $n : $standaard; }
+
+// ---------- acties ----------
+$ACTIONS = [
+  'ping' => function ($p, $u) {
+    if ($u['id']) { try { at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['login'] => nuIso()]]]); } catch (Throwable $e) {} }
+    return ['ok' => true, 'me' => ['id' => $u['id'], 'naam' => $u['naam'], 'rol' => $u['rol'], 'nood' => !empty($u['nood']), 'pinNodig' => !empty($u['pinNodig']), 'opslag' => $u['opslag'] ?? 0]];
+  },
+
+  // Marge tonen: PIN controleren (5 fouten → 10 minuten wachten)
+  'pinCheck' => function ($p, $u) {
+    if (!$u['id'] || empty($u['pinNodig'])) return ['ok' => true];
+    $f = staat(fn($s) => [null, $s['pinFails'][$u['id']] ?? null]);
+    if ($f && $f['n'] >= 5 && nuMs() - $f['t'] < 10 * 60000) throw new Fail(429, 'too_many', 'Te vaak een verkeerde PIN. Probeer het over 10 minuten opnieuw.');
+    $r = at('GET', T['vk'] . '/' . $u['id'], ['query' => ['returnFieldsByFieldId' => 'true']]);
+    $pin = $r['fields'][VK['pin']] ?? '';
+    if (jsString($p['pin'] ?? '') !== jsString($pin) || !$pin) {
+      $n = ($f && nuMs() - $f['t'] < 10 * 60000 ? $f['n'] : 0) + 1;
+      staat(function ($s) use ($u, $n) { $s['pinFails'][$u['id']] = ['n' => $n, 't' => nuMs()]; return [$s, null]; });
+      throw new Fail(400, 'bad_request', 'Deze PIN klopt niet.');
+    }
+    staat(function ($s) use ($u) { unset($s['pinFails'][$u['id']]); return [$s, null]; });
+    return ['ok' => true];
+  },
+
+  'pinWijzig' => function ($p, $u) {
+    if (!$u['id']) throw new Fail(400, 'bad_request', 'Log in met je eigen code.');
+    $nieuw = jsString($p['nieuw'] ?? '');
+    if (!preg_match('/^\d{4}$/', $nieuw)) throw new Fail(400, 'bad_request', 'De nieuwe PIN moet uit 4 cijfers bestaan.');
+    $r = at('GET', T['vk'] . '/' . $u['id'], ['query' => ['returnFieldsByFieldId' => 'true']]);
+    $pin = $r['fields'][VK['pin']] ?? '';
+    if ($pin && jsString($p['oud'] ?? '') !== jsString($pin)) throw new Fail(400, 'bad_request', 'Je huidige PIN klopt niet.');
+    at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['pin'] => $nieuw]]]);
+    return ['ok' => true];
+  },
+
+  'catalog' => function ($p, $u) {
+    $pak = lijst(T['pak'], ['pageSize' => 50, 'fields[]' => PAK_FIELDS]);
+    $upg = lijst(T['upg'], ['pageSize' => 100, 'fields[]' => UPG_FIELDS]);
+    try { $lev = lijst(T['lev'], ['pageSize' => 20, 'fields[]' => ['fldPZgN0Qewbc5BQP', 'fldnqmFcifUQNZti3', 'fldxiPnZZIWgpgG8K', 'flduzpHmvYZp6NYt0']]); } catch (Throwable $e) { $lev = []; }
+    try { $ond = lijst(T['ond'], ['pageSize' => 100, 'fields[]' => ['fldtL67vGDL10ohdI', 'fldKR9PpoYcRd75ec']]); } catch (Throwable $e) { $ond = []; }
+    // Prijzen uit Exact (via de sync in Artikelen) voor pakketten en opties met een Exact artikelcode
+    $codes = [];
+    foreach ($pak as $r) $codes[] = cells($r)['fldetoKVHYvjNznUh'] ?? '';
+    foreach ($upg as $r) $codes[] = cells($r)['fldAAC4Ezm2nJ0l63'] ?? '';
+    $codes = array_slice(array_values(array_unique(array_filter(array_map(fn($c) => trim(jsString($c ?? '')), $codes), fn($c) => $c !== ''))), 0, 80);
+    $exact = [];
+    if ($codes) {
+      try { $arts = lijst(T['art'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($c) => '{Code}=' . str($c), $codes)) . ')', 'fields[]' => ['fldrHdHMKvcA6PX4I', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fld66bhS7SRJYI39U']]); } catch (Throwable $e) { $arts = []; }
+      foreach ($arts as $a) {
+        $v = cells($a);
+        if (empty($v['fld66bhS7SRJYI39U'])) $exact[jsString($v['fldrHdHMKvcA6PX4I'] ?? 'undefined')] = ['prijs' => $v['fld2sKAFzfXXjvQZw'] ?? null, 'kost' => $v['fldn9o5SSIjqjCQod'] ?? null, 'per' => $v['fldwGNsfp08cwG49X'] ?? ''];
+      }
+    }
+    return ['pak' => $pak, 'upg' => $upg, 'lev' => $lev, 'ond' => $ond, 'exact' => obj($exact)];
+  },
+
+  'searchKlant' => function ($p, $u) {
+    $ts = terms($p['q'] ?? '');
+    if (!$ts || mb_strlen(implode('', $ts)) < 2) return ['records' => []];
+    $hay = 'LOWER({Naam}&" "&{Code}&" "&{E-mail}&" "&{Postcode}&" "&SUBSTITUTE({Postcode}&""," ","")&" "&REGEX_REPLACE({Telefoon}&"","[^0-9]",""))';
+    $limit = is_numeric($p['limit'] ?? null) && (float)$p['limit'] ? (float)$p['limit'] : 8;
+    return ['records' => lijst(T['rel'], ['filterByFormula' => 'AND(NOT({Verwijderd in Exact}),' . allIn($hay, $ts) . ')', 'maxRecords' => jsString(min($limit, 10)), 'fields[]' => REL_FIELDS])];
+  },
+
+  'searchArtikel' => function ($p, $u) {
+    $ts = terms($p['q'] ?? '');
+    if (!$ts || mb_strlen(implode('', $ts)) < 2) return ['records' => []];
+    // Zoeken in code, omschrijving, zoekcode, extra omschrijving en barcode; tot 100 resultaten
+    $hay = 'LOWER({Code}&" "&{Omschrijving}&" "&{Zoekcode}&" "&{Extra omschrijving}&" "&{Barcode})';
+    return ['records' => lijst(T['art'], ['filterByFormula' => 'AND(NOT({Verwijderd in Exact}),OR({Artikelgroep}="Sanitair",{Artikelgroep}="Tegels"),' . allIn($hay, $ts) . ')', 'maxRecords' => 100, 'fields[]' => ART_FIELDS])];
+  },
+
+  'saveOrder' => function ($p, $u) {
+    $f = pick($p['fields'] ?? null, ORD_WRITE);
+    $id = $p['id'] ?? null;
+    if ($id !== null && !isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige order.');
+    $bestaand = null;
+    if ($id) {
+      // Bestaande order: alleen de eigen order, en de verkoper blijft wie hem gemaakt heeft
+      $bestaand = getOrder($u, $id);
+      unset($f[O['verkoper']]);
+    } else {
+      // De verkoper komt van de inlogcode, nooit uit de browser
+      $f[O['verkoper']] = $u['naam'];
+      if ($u['id']) $f[O['verkoperId']] = $u['id'];
+      $f[ORD_OPSLAG] = $u['opslag'] ?? 0;
+    }
+    // Marge onder 35%: tekenen kan alleen met goedkeuring van een beheerder
+    $m = $f[MARGE_VELD] ?? null;
+    if (($f[O['status']] ?? null) === 'Getekend' && isNum($m) && $m < MIN_MARGE) {
+      $g = $bestaand['fields'] ?? [];
+      $alGoed = ($g[GK['status']] ?? null) === 'Goedgekeurd' && isNum($g[GK['marge']] ?? null) && $m >= $g[GK['marge']] - 0.0005;
+      if (!$alGoed) {
+        $totp = $p['totp'] ?? null;
+        $door = $totp ? totpBeheerder($totp) : null;
+        if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de beheerder klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van de beheerder nodig.');
+        $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $m; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso();
+      }
+    }
+    // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
+    // en het formulier weet dat bij het bewerken niet altijd
+    $REL = 'fldzdF2SMp78jWJCC';
+    if ($bestaand && array_key_exists($REL, $f) && is_array($f[$REL]) && !$f[$REL] && !empty($bestaand['fields'][$REL])) unset($f[$REL]);
+    // Wijziging van een getekende order: oude waarden bewaren in 'Wijzigingen' (nieuwste bovenaan)
+    if ($bestaand && ($bestaand['fields'][O['status']] ?? null) === 'Getekend') {
+      $regel = wijzigRegel($bestaand['fields'], $f, $u['naam'] ?: 'onbekend');
+      if ($regel) $f[HIST['wijzigingen']] = mb_substr(trim($regel . "\n" . ($bestaand['fields'][HIST['wijzigingen']] ?? '')), 0, 90000);
+    }
+    $r = $id
+      ? at('PATCH', T['ord'] . '/' . $id, ['body' => ['fields' => obj($f), 'typecast' => true, 'returnFieldsByFieldId' => true]])
+      : at('POST', T['ord'], ['body' => ['records' => [['fields' => obj($f)]], 'typecast' => true, 'returnFieldsByFieldId' => true]])['records'][0];
+    // Ordernummer is een formule: opnieuw ophalen zodat het zeker mee komt
+    $full = at('GET', T['ord'] . '/' . $r['id'], ['query' => ['returnFieldsByFieldId' => 'true']]);
+    return ['records' => [out(['id' => $full['id'], 'createdTime' => $full['createdTime'] ?? null, 'fields' => velden($full, ORD_READ)])]];
+  },
+
+  'createLines' => function ($p, $u) {
+    $records = $p['records'] ?? null;
+    if (!is_array($records) || !$records || count($records) > 10) throw new Fail(400, 'bad_request', '1 tot 10 regels per keer.');
+    $recs = array_map(fn($r) => ['fields' => obj(pick(is_array($r) ? ($r['fields'] ?? null) : null, REG_WRITE))], array_values($records));
+    $orderIds = array_values(array_unique(array_map(fn($r) => ((array)$r['fields'])['fldmLe18tpTrsBqjU'][0] ?? null, $recs), SORT_REGULAR));
+    foreach ($orderIds as $x) if (!isRec($x)) throw new Fail(400, 'bad_request', 'Elke regel hoort bij een order.');
+    foreach ($orderIds as $oid) getOrder($u, $oid);
+    $res = at('POST', T['reg'], ['body' => ['records' => $recs, 'typecast' => true]]);
+    return ['ids' => array_map(fn($r) => $r['id'], $res['records'] ?? [])];
+  },
+
+  'deleteLines' => function ($p, $u) {
+    $ids = $p['ids'] ?? null;
+    if (!is_array($ids) || !$ids || count($ids) > 10 || count(array_filter($ids, 'isRec')) !== count($ids)) throw new Fail(400, 'bad_request', '1 tot 10 regels per keer.');
+    $ids = array_values($ids);
+    if (!isAdmin($u)) {
+      $lines = lijst(T['reg'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($x) => 'RECORD_ID()=' . str($x), $ids)) . ')', 'fields[]' => ['fldmLe18tpTrsBqjU']]);
+      foreach (array_unique(array_map(fn($l) => cells($l)['fldmLe18tpTrsBqjU'][0] ?? null, $lines), SORT_REGULAR) as $oid) getOrder($u, $oid);
+    }
+    at('DELETE', T['reg'], ['query' => ['records[]' => $ids]]);
+    return ['ok' => true];
+  },
+
+  // Getekende order klaarzetten voor automation 7 (pas nadat de regels zijn opgeslagen)
+  'exactKlaar' => function ($p, $u) {
+    $id = $p['id'] ?? null;
+    $r = getOrder($u, $id);
+    if (($r['fields']['fldhkfLpjUt04onwS'] ?? null) !== 'Getekend') throw new Fail(400, 'bad_request', 'Alleen getekende orders gaan naar Exact.');
+    // Staat de order al in Exact, dan is dit een wijziging: automation 7 werkt de bestaande Exact-order bij
+    if (($r['fields']['fld5HHPPO2QaKZMUn'] ?? null) === 'Bezig') throw new Fail(409, 'bad_request', 'Exact is nog bezig met deze order. Probeer het zo opnieuw.');
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['fields' => ['fld5HHPPO2QaKZMUn' => 'Klaar voor Exact'], 'typecast' => true]]);
+    return ['ok' => true, 'wijziging' => !empty($r['fields']['fld39NWuhp7DKmrus'])];
+  },
+
+  'orderStatus' => function ($p, $u) {
+    $r = getOrder($u, $p['id'] ?? null);
+    $f = $r['fields'] ?? [];
+    return ['goedkeuring' => ['status' => ($f[GK['status']] ?? '') ?: '', 'marge' => $f[GK['marge']] ?? null, 'door' => ($f[GK['door']] ?? '') ?: '', 'reactie' => ($f[GK['reactie']] ?? '') ?: ''],
+      'nr' => $f['fldy7Jq2dzAHhb6rO'] ?? null, 'relatie' => ($f['fldzdF2SMp78jWJCC'] ?? [])[0] ?? null, 'exact' => ($f['fld5HHPPO2QaKZMUn'] ?? '') ?: '', 'melding' => ($f['flda28DE4BREpa9wj'] ?? '') ?: '', 'klantmail' => ($f['fld3DgCfcj4TUOwyw'] ?? '') ?: ''];
+  },
+
+  // PDF met ordernummer bij de order zetten; daarna (optioneel) de klantmail klaarzetten
+  'uploadPdf' => function ($p, $u) {
+    $data = $p['data'] ?? null; $id = $p['id'] ?? null;
+    if (!is_string($data) || $data === '' || strlen($data) > 6500000) throw new Fail(400, 'bad_request', 'PDF ontbreekt of is te groot.');
+    $name = schoneNaam($p['filename'] ?? null ?: 'Koopovereenkomst.pdf', 'Koopovereenkomst.pdf');
+    $r = getOrder($u, $id);
+    if (empty($r['fields']['fldy7Jq2dzAHhb6rO'])) throw new Fail(400, 'bad_request', 'De order heeft nog geen ordernummer uit Exact.');
+    // De vorige koopovereenkomst gaat naar 'Oude versies' in plaats van te verdwijnen
+    $vorige = $r['fields']['fldJGMRSo3a1AXQHm'] ?? [];
+    $leeg = ['fldJGMRSo3a1AXQHm' => []];
+    if ($vorige) {
+      $dag = gmdate('Y-m-d');
+      $leeg[HIST['oudeVersies']] = array_merge(array_map(fn($a) => ['id' => $a['id']], $r['fields'][HIST['oudeVersies']] ?? []),
+        array_map(fn($a) => ['url' => $a['url'], 'filename' => "Vervangen $dag - " . ($a['filename'] ?? '')], $vorige));
+    }
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['fields' => $leeg]]);
+    uploadNaarAirtable($id, 'fldJGMRSo3a1AXQHm', 'application/pdf', $data, $name, 'PDF uploaden mislukt: ');
+    // opnieuw = gewijzigde koopovereenkomst: ook als de klant de eerste al kreeg
+    $zetMail = !empty($p['mail']) && !empty($r['fields']['fldvEDw2nDPaMpVWj']) && (!empty($p['opnieuw']) || ($r['fields']['fld3DgCfcj4TUOwyw'] ?? null) !== 'Verstuurd');
+    if ($zetMail) at('PATCH', T['ord'] . '/' . $id, ['body' => ['fields' => ['fld3DgCfcj4TUOwyw' => 'Klaar'], 'typecast' => true]]);
+    return ['ok' => true, 'mail' => $zetMail];
+  },
+
+  // Verkoper vraagt goedkeuring aan voor een concept met een marge onder 35%
+  'goedkeuringVragen' => function ($p, $u) {
+    $id = $p['id'] ?? null;
+    $r = getOrder($u, $id);
+    if (($r['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen een concept kan goedkeuring krijgen.');
+    $reden = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 1000);
+    if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Aangevraagd', GK['reden'] => $reden, GK['marge'] => null, GK['door'] => null, GK['op'] => null, GK['reactie'] => null]]]);
+    return ['ok' => true];
+  },
+
+  'adminGoedkeuring' => function ($p, $u) {
+    mustAdmin($u);
+    $besluit = $p['besluit'] ?? null; $id = $p['id'] ?? null;
+    if (!in_array($besluit, ['Goedgekeurd', 'Afgewezen'], true)) throw new Fail(400, 'bad_request', 'Ongeldig besluit.');
+    $r = getOrder($u, $id);
+    $reactie = mb_substr(trim(jsString($p['reactie'] ?? '')), 0, 300);
+    $fields = [GK['status'] => $besluit, GK['door'] => $u['naam'], GK['op'] => nuIso(), GK['reactie'] => $reactie !== '' ? $reactie : null];
+    if ($besluit === 'Goedgekeurd') $fields[GK['marge']] = isNum($r['fields'][MARGE_VELD] ?? null) ? $r['fields'][MARGE_VELD] : 0;
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => $fields]]);
+    return ['ok' => true];
+  },
+
+  // Google Authenticator instellen voor de ingelogde beheerder
+  'adminTotpStart' => function ($p, $u) {
+    mustAdmin($u);
+    if (!$u['id']) throw new Fail(400, 'bad_request', 'Log in met je eigen code om de authenticator in te stellen.');
+    $secret = b32enc(random_bytes(20));
+    at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['totp'] => $secret, VK['totpActief'] => false]]]);
+    $label = rawurlencode('De Badkamer Expert:' . $u['naam']);
+    return ['secret' => $secret, 'uri' => "otpauth://totp/$label?secret=$secret&issuer=" . rawurlencode('De Badkamer Expert') . '&digits=6&period=30'];
+  },
+  'adminTotpConfirm' => function ($p, $u) {
+    mustAdmin($u);
+    if (!$u['id']) throw new Fail(400, 'bad_request', 'Log in met je eigen code.');
+    $r = at('GET', T['vk'] . '/' . $u['id'], ['query' => ['returnFieldsByFieldId' => 'true']]);
+    if (!totpOk($r['fields'][VK['totp']] ?? null, $p['code'] ?? null)) throw new Fail(400, 'bad_request', 'Deze code klopt niet. Controleer de tijd op je telefoon en probeer de nieuwste code.');
+    at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['totpActief'] => true]]]);
+    return ['ok' => true];
+  },
+
+  'adminResetPin' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    if (!isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige verkoper.');
+    $rec = at('PATCH', T['vk'] . '/' . $id, ['body' => ['fields' => [VK['pin'] => newPin()], 'returnFieldsByFieldId' => true]]);
+    return ['seller' => sellerOut(out($rec))];
+  },
+
+  // Bijlage (foto of PDF) bij de order zetten, max. 10 per order
+  'uploadBijlage' => function ($p, $u) {
+    $types = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    $ct = $p['contentType'] ?? null; $data = $p['data'] ?? null; $id = $p['id'] ?? null;
+    if (!in_array($ct, $types, true)) throw new Fail(400, 'bad_request', "Alleen foto's (jpg, png) en PDF.");
+    if (!is_string($data) || $data === '' || strlen($data) > 5600000) throw new Fail(400, 'bad_request', 'Bestand ontbreekt of is groter dan 4 MB.');
+    $r = getOrder($u, $id);
+    if (count($r['fields']['flduds0P4KwjE4i0s'] ?? []) >= 10) throw new Fail(400, 'bad_request', 'Er staan al 10 bijlagen bij deze order.');
+    $name = schoneNaam($p['filename'] ?? null ?: 'bijlage', 'bijlage');
+    uploadNaarAirtable($id, 'flduds0P4KwjE4i0s', $ct, $data, $name, 'Bijlage uploaden mislukt: ');
+    return ['ok' => true];
+  },
+
+  // Mijn orders: een verkoper krijgt alleen zijn eigen orders; een beheerder kan "alle" vragen
+  'listOrders' => function ($p, $u) {
+    $alles = !empty($p['all']) && isAdmin($u);
+    $filter = $alles ? null : ($u['id'] ? '{Verkoper ID}=' . str($u['id']) : '{Verkoper ID}=""');
+    $q = ['pageSize' => 60, 'maxRecords' => 60, 'fields[]' => ORD_READ, 'sort[0][field]' => 'Aangemaakt', 'sort[0][direction]' => 'desc'];
+    if ($filter) $q['filterByFormula'] = $filter;
+    return ['records' => lijst(T['ord'], $q)];
+  },
+
+  // ---------- beheer ----------
+  'adminSellers' => function ($p, $u) {
+    mustAdmin($u);
+    return ['sellers' => array_map('sellerOut', listAll(T['vk'], ['sort[0][field]' => 'Naam']))];
+  },
+
+  'adminSaveSeller' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    $naam = mb_substr(preg_replace('/\s+/u', ' ', trim(jsString($p['naam'] ?? ''))), 0, 60);
+    if ($naam === '') throw new Fail(400, 'bad_request', 'Vul een naam in.');
+    $rol = ($p['rol'] ?? '') === 'Beheerder' ? 'Beheerder' : 'Verkoper';
+    $email = mb_substr(trim(jsString($p['email'] ?? '')), 0, 120);
+    if ($email !== '' && !preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u', $email)) throw new Fail(400, 'bad_request', 'Ongeldig e-mailadres.');
+    $tel = mb_substr(trim(jsString($p['tel'] ?? '')), 0, 40);
+    if ($id !== null && !isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige verkoper.');
+    $actief = !empty($p['actief']);
+    if ($id && $id === $u['id'] && ($rol !== 'Beheerder' || !$actief)) throw new Fail(400, 'bad_request', 'Je kunt jezelf geen beheerder-af maken of uitschakelen.');
+    $zelfdeNaam = lijst(T['vk'], ['filterByFormula' => 'LOWER(TRIM({Naam}))=' . str(mb_strtolower($naam)), 'fields[]' => [VK['naam']]]);
+    foreach ($zelfdeNaam as $r) if ($r['id'] !== $id) throw new Fail(400, 'bad_request', 'Er is al een verkoper met deze naam.');
+    $pinNodig = array_key_exists('pinNodig', $p) && $p['pinNodig'] !== null ? !empty($p['pinNodig']) : $rol !== 'Beheerder';
+    $fields = [VK['naam'] => $naam, VK['rol'] => $rol, VK['actief'] => $actief, VK['email'] => $email !== '' ? $email : null, VK['tel'] => $tel !== '' ? $tel : null, VK['pinNodig'] => $pinNodig];
+    if (array_key_exists('opslag', $p) && $p['opslag'] !== null) $fields[VK['opslag']] = opslagVan($p['opslag']);
+    $oudeNaam = null;
+    if ($id) {
+      $old = at('GET', T['vk'] . '/' . $id, ['query' => ['returnFieldsByFieldId' => 'true']]);
+      $oudeNaam = ($old['fields'][VK['naam']] ?? null) ?: null;
+      $rec = at('PATCH', T['vk'] . '/' . $id, ['body' => ['fields' => $fields, 'typecast' => true, 'returnFieldsByFieldId' => true]]);
+    } else {
+      $fields[VK['code']] = newCode(); $fields[VK['codeDatum']] = nuIso(); $fields[VK['pin']] = newPin();
+      $rec = at('POST', T['vk'], ['body' => ['records' => [['fields' => $fields]], 'typecast' => true, 'returnFieldsByFieldId' => true]])['records'][0];
+    }
+    wisUserCache();
+    // Naam gewijzigd: ook op de bestaande orders van deze verkoper
+    $bijgewerkt = 0;
+    if ($id && $oudeNaam && $oudeNaam !== $naam) {
+      $orders = listAll(T['ord'], ['filterByFormula' => '{Verkoper ID}=' . str($id), 'fields[]' => [O['verkoper']]]);
+      foreach (array_chunk($orders, 10) as $chunk) {
+        at('PATCH', T['ord'], ['body' => ['records' => array_map(fn($o) => ['id' => $o['id'], 'fields' => [O['verkoper'] => $naam]], $chunk)]]);
+      }
+      $bijgewerkt = count($orders);
+    }
+    return ['seller' => sellerOut(out($rec)), 'ordersBijgewerkt' => $bijgewerkt];
+  },
+
+  'adminResetCode' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    if (!isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige verkoper.');
+    $rec = at('PATCH', T['vk'] . '/' . $id, ['body' => ['fields' => [VK['code'] => newCode(), VK['codeDatum'] => nuIso()], 'returnFieldsByFieldId' => true]]);
+    wisUserCache();
+    return ['seller' => sellerOut(out($rec))];
+  },
+
+  'adminDeleteSeller' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    if (!isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige verkoper.');
+    if ($id === $u['id']) throw new Fail(400, 'bad_request', 'Je kunt jezelf niet verwijderen.');
+    $orders = lijst(T['ord'], ['filterByFormula' => '{Verkoper ID}=' . str($id), 'maxRecords' => 1, 'fields[]' => [O['verkoper']]]);
+    if ($orders) throw new Fail(400, 'bad_request', 'Deze verkoper heeft orders. Zet hem op niet actief in plaats van verwijderen.');
+    at('DELETE', T['vk'] . '/' . $id);
+    wisUserCache();
+    return ['ok' => true];
+  },
+
+  'adminOrders' => function ($p, $u) {
+    mustAdmin($u);
+    return ['records' => listAll(T['ord'], ['fields[]' => ORD_ADMIN, 'sort[0][field]' => 'Aangemaakt', 'sort[0][direction]' => 'desc'])];
+  },
+
+  // Volledige order (voor het maken van de PDF als die nog niet bij de order staat)
+  'adminOrder' => function ($p, $u) {
+    mustAdmin($u);
+    $r = getOrder($u, $p['id'] ?? null);
+    return ['record' => out(['id' => $r['id'], 'createdTime' => $r['createdTime'] ?? null, 'fields' => velden($r, ORD_READ)])];
+  },
+];
+
+// ---------- verzoek afhandelen ----------
+function verwerk(array $ACTIONS): void {
+  if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { antwoord(405, ['code' => 'method', 'message' => 'Alleen POST.']); return; }
+  if (TOKEN === '' || ACCESS_CODE === '') { antwoord(500, ['code' => 'config', 'message' => 'airtable_token of access_code ontbreekt in config.php.']); return; }
+  $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
+  $ipKey = hash('sha256', $ip);
+  $f = staat(fn($s) => [null, $s['fails'][$ipKey] ?? null]);
+  if ($f && $f['n'] >= 15 && nuMs() - $f['t'] < 10 * 60000) { antwoord(429, ['code' => 'too_many', 'message' => 'Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.']); return; }
+  try { $u = whoIs($_SERVER['HTTP_X_ACCESS_CODE'] ?? ''); }
+  catch (Fail $e) { antwoord($e->status, ['code' => $e->errCode, 'message' => $e->getMessage()]); return; }
+  catch (Throwable $e) { antwoord(503, ['code' => 'server_unavailable', 'message' => 'Airtable is niet bereikbaar.']); return; }
+  if (!$u) {
+    $n = $f && nuMs() - $f['t'] < 10 * 60000 ? $f['n'] + 1 : 1;
+    staat(function ($s) use ($ipKey, $n) { $s['fails'][$ipKey] = ['n' => $n, 't' => nuMs()]; return [$s, null]; });
+    usleep(400000);
+    antwoord(401, ['code' => 'unauthorized', 'message' => 'Deze code klopt niet of is niet meer actief.']);
+    return;
+  }
+  if ($f) staat(function ($s) use ($ipKey) { unset($s['fails'][$ipKey]); return [$s, null]; });
+  $body = json_decode((string)file_get_contents('php://input'), true);
+  if (!is_array($body)) { antwoord(400, ['code' => 'bad_request', 'message' => 'Ongeldig verzoek.']); return; }
+  $fn = is_string($body['action'] ?? null) ? ($ACTIONS[$body['action']] ?? null) : null;
+  if (!$fn) { antwoord(400, ['code' => 'bad_request', 'message' => 'Onbekende actie.']); return; }
+  try {
+    $payload = is_array($body['payload'] ?? null) ? $body['payload'] : [];
+    antwoord(200, $fn($payload, $u));
+  } catch (Fail $e) {
+    antwoord($e->status, ['code' => $e->errCode, 'message' => $e->getMessage()]);
+  } catch (Throwable $e) {
+    error_log('badkamer api: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    antwoord(500, ['code' => 'server_error', 'message' => 'Er ging iets mis op de server.']);
+  }
+}
+verwerk($ACTIONS);
