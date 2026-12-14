@@ -292,9 +292,10 @@ const actions = {
   exactKlaar: async ({ id }, u) => {
     const r = await getOrder(u, id);
     if (r.fields?.fldhkfLpjUt04onwS !== "Getekend") throw new Fail(400, "bad_request", "Alleen getekende orders gaan naar Exact.");
-    if (r.fields?.fld39NWuhp7DKmrus) return { ok: true, al: true };
+    // Staat de order al in Exact, dan is dit een wijziging: automation 7 werkt de bestaande Exact-order bij
+    if (r.fields?.fld5HHPPO2QaKZMUn === "Bezig") throw new Fail(409, "bad_request", "Exact is nog bezig met deze order. Probeer het zo opnieuw.");
     await at("PATCH", `${T.ord}/${id}`, { body: { fields: { fld5HHPPO2QaKZMUn: "Klaar voor Exact" }, typecast: true } });
-    return { ok: true };
+    return { ok: true, wijziging: !!r.fields?.fld39NWuhp7DKmrus };
   },
 
   orderStatus: async ({ id }, u) => {
@@ -304,7 +305,7 @@ const actions = {
   },
 
   // PDF met ordernummer bij de order zetten; daarna (optioneel) de klantmail klaarzetten
-  uploadPdf: async ({ id, filename, data, mail }, u) => {
+  uploadPdf: async ({ id, filename, data, mail, opnieuw }, u) => {
     if (typeof data !== "string" || !data || data.length > 6_500_000) throw new Fail(400, "bad_request", "PDF ontbreekt of is te groot.");
     const name = String(filename || "Koopovereenkomst.pdf").replace(/[^\w .,()\-]/g, "").slice(0, 120) || "Koopovereenkomst.pdf";
     const r = await getOrder(u, id);
@@ -319,7 +320,8 @@ const actions = {
       });
     } catch { throw new Fail(503, "server_unavailable", "Airtable is niet bereikbaar.") }
     if (!res.ok) throw new Fail(502, "tool_error", "PDF uploaden mislukt: " + (await res.text()).slice(0, 200));
-    const zetMail = !!mail && !!r.fields?.fldvEDw2nDPaMpVWj && r.fields?.fld3DgCfcj4TUOwyw !== "Verstuurd";
+    // opnieuw = gewijzigde koopovereenkomst: ook als de klant de eerste al kreeg
+    const zetMail = !!mail && !!r.fields?.fldvEDw2nDPaMpVWj && (!!opnieuw || r.fields?.fld3DgCfcj4TUOwyw !== "Verstuurd");
     if (zetMail) await at("PATCH", `${T.ord}/${id}`, { body: { fields: { fld3DgCfcj4TUOwyw: "Klaar" }, typecast: true } });
     return { ok: true, mail: zetMail };
   },

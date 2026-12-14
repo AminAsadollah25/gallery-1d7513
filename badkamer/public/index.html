@@ -1053,7 +1053,7 @@ async function submit(status){
     order=p?.records?.[0];if(!order?.id)throw {code:"tool_error",message:"Geen order teruggekregen."};
   }catch(e){busy=false;if(e?.code==="goedkeuring"){UI.totp="";submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
   const doc=docModel();
-  result={id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
+  result={id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
   await saveLines();
   naarExact();
   if(result.bijl.length)bijlUpload(result);
@@ -1072,26 +1072,27 @@ async function saveLines(){
 // De order gaat zonder nummer naar Airtable. Automation 7 maakt hem in Exact; Exact geeft het nummer.
 let exactTimer=null;
 async function naarExact(){const r=result;
-  if(!r||r.status!=="Getekend"||r.nr||r.pending.length||r.exact)return;
-  r.exact={state:"wacht",tries:0};
+  if(!r||r.status!=="Getekend"||(r.nr&&!r.wijzig)||r.pending.length||r.exact)return;
+  r.exact={state:"wacht",tries:0,upd:!!r.wijzig};
   try{await api("exactKlaar",{id:r.id})}catch(e){r.exact={state:"fout",msg:errText(e)};render();return}
   render();pollExact();
 }
 function pollExact(){clearTimeout(exactTimer);const r=result;if(!r||!r.exact||r.exact.state!=="wacht")return;
   exactTimer=setTimeout(async()=>{if(result!==r)return;r.exact.tries++;
     try{const s=await api("orderStatus",{id:r.id});
-      if(s.nr){r.nr=s.nr;r.exact={state:"ok"};render();await pdfNaarAirtable(r,true);return}
+      if(r.exact.upd){if(s.exact==="In Exact"){r.exact={state:"ok",upd:true};render();await pdfNaarAirtable(r,false);return}}
+      else if(s.nr){r.nr=s.nr;r.exact={state:"ok"};render();await pdfNaarAirtable(r,true);return}
       if(s.exact==="Fout"){r.exact={state:"fout",msg:s.melding||"Exact gaf een fout."};render();return}
     }catch{}
     if(r.exact.tries>=60){r.exact={state:"traag"};render();return}
     pollExact()},r.exact.tries<10?2000:4000);
 }
 // PDF met ordernummer maken en bij de order in Airtable zetten; mail=true zet de klantmail klaar
-async function pdfNaarAirtable(r,mail){
+async function pdfNaarAirtable(r,mail,opnieuw){
   r.pdf={state:"bezig"};render();
   try{const blob=buildPdf(r.doc,r.nr,r.sig,r.status);
     const data=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=no;fr.readAsDataURL(blob)});
-    const res=await api("uploadPdf",{id:r.id,filename:pdfName(r.doc,r.nr),data,mail});
+    const res=await api("uploadPdf",{id:r.id,filename:pdfName(r.doc,r.nr),data,mail,opnieuw:!!opnieuw});
     r.pdf={state:"ok",mail:res.mail};
   }catch(e){r.pdf={state:"fout",msg:errText(e)}}
   render();
@@ -1320,7 +1321,8 @@ const IC={
   pen:'<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>',
   chev:'<path d="m9 6 6 6-6 6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>'
 };
 const ic=(n,c="")=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const PH_IC=["user","home","spark","shower","cal","receipt"];
@@ -1567,8 +1569,14 @@ function pControle(){
   ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}
   <div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`;
 }
+/* Status van een wijziging aan een order die al in Exact staat */
+function wijzigStatus(r){const x=r.exact;
+  return !x||x.state==="wacht"?`<div class="nr-wait"><span class="spin"></span>Wijziging wordt doorgezet naar Exact…</div>`
+    :x.state==="ok"?`<span class="hint ok">${ic("check")} Bijgewerkt in Exact.</span>`
+    :x.state==="fout"?`<div class="note err"><span><b>Wijziging niet in Exact.</b> ${esc(x.msg)}</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
+    :`<div class="note"><span><b>Exact doet er langer over.</b> De wijziging is opgeslagen en wordt straks in Exact gezet.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`}
 function pDone(){const r=result,d=r.doc;return `<div class="page"><span class="big-ok">${ic("check")}</span>
-  <div class="ph-head"><div class="eyebrow">${r.status==="Getekend"?"Order geplaatst":"Concept opgeslagen"}</div><span class="hint">Ordernummer${r.status==="Getekend"?" uit Exact":""}</span>${r.nr?`<div class="nr num">${esc(r.nr)}</div>`
+  <div class="ph-head"><div class="eyebrow">${r.status==="Getekend"?(r.wijzig?"Order gewijzigd":"Order geplaatst"):"Concept opgeslagen"}</div><span class="hint">Ordernummer${r.status==="Getekend"?" uit Exact":""}</span>${r.nr?`<div class="nr num">${esc(r.nr)}</div>${r.wijzig?wijzigStatus(r):""}`
     :r.status!=="Getekend"?`<div class="nr num">—</div>`
     :r.exact?.state==="fout"?`<div class="note err"><span><b>Nog geen ordernummer.</b> ${esc(r.exact.msg)} De order is wel opgeslagen; kantoor zet hem opnieuw klaar voor Exact.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
     :r.exact?.state==="traag"?`<div class="note"><span><b>Exact doet er langer over.</b> De order is opgeslagen. Het nummer verschijnt straks in Mijn orders.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
@@ -1577,7 +1585,7 @@ function pDone(){const r=result,d=r.doc;return `<div class="page"><span class="b
   <div class="done-acts"><button class="btn primary" data-act="pdf" ${r.status==="Getekend"&&!r.nr?"disabled":""}>${ic("file")} Koopovereenkomst (PDF)</button><button class="btn" data-act="dupklant">${ic("user")} Zelfde klant, nieuwe order</button><button class="btn" data-act="new">${ic("plus")} Nieuwe order</button><button class="btn ghost" data-act="orders">${ic("list")} Mijn orders</button></div>
   ${pdfMsg?`<span class="hint">${esc(pdfMsg)}</span>`:""}
   ${r.pdf?.state==="bezig"?`<span class="hint">PDF wordt bij de order gezet…</span>`
-    :r.pdf?.state==="ok"?`<span class="hint ok">${ic("check")} PDF staat bij de order${r.pdf.mail?". De klant krijgt hem per e-mail.":r.doc.klant.email?".":". Geen e-mailadres, dus geen mail naar de klant."}</span>`
+    :r.pdf?.state==="ok"?`<span class="hint ok">${ic("check")} ${r.wijzig?"Nieuwe PDF staat bij de order":"PDF staat bij de order"}${r.pdf.mail?". De klant krijgt hem per e-mail.":r.doc.klant.email?".":". Geen e-mailadres, dus geen mail naar de klant."}</span>${r.wijzig&&!r.pdf.mail&&r.doc.klant.email?`<div><button class="btn sm" data-act="mailopnieuw">${ic("mail")} Gewijzigde koopovereenkomst mailen naar de klant</button></div>`:""}`
     :r.pdf?.state==="fout"?`<div class="note err"><span><b>PDF niet bij de order gezet.</b> ${esc(r.pdf.msg)}</span><button class="btn sm" data-act="pdfretry">Opnieuw</button></div>`:""}
   ${r.bijl?.length&&!r.bijlErr?`<span class="hint">Bijlagen uploaden… (${r.bijlOk} van ${r.bijlOk+r.bijl.length})</span>`:r.bijlErr?`<div class="note err"><span><b>${r.bijl.length} bijlage(n) niet opgeslagen.</b> ${esc(r.bijlErr)}</span><button class="btn sm" data-act="bijlretry">Opnieuw</button></div>`:r.bijlOk?`<span class="hint ok">${ic("check")} ${r.bijlOk} bijlage${r.bijlOk===1?"":"n"} bij de order opgeslagen.</span>`:""}
   <p style="margin:0" class="hint">De order staat in Airtable in Badkamer orders${r.pending.length?"":", met alle regels in Badkamer orderregels"}.${d.later.length?` Nog op te volgen: ${esc(d.later.join(", "))}.`:""}</p>
@@ -1965,8 +1973,9 @@ document.addEventListener("click",e=>{
       result=null;submitErr=null;pdfMsg=null;save();go("klant")})();break}
     case "new":{BIJL=[];bijlBewaar();const v=S.verkoper,pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
     case "retrylines":(async()=>{b.disabled=true;await saveLines();render();naarExact()})();break;
-    case "exactretry":if(result){result.exact={state:"wacht",tries:0};render();pollExact()}break;
-    case "pdfretry":if(result&&result.nr)pdfNaarAirtable(result,true);break;
+    case "exactretry":if(result){result.exact={state:"wacht",tries:0,upd:!!result.wijzig};render();pollExact()}break;
+    case "pdfretry":if(result&&result.nr)pdfNaarAirtable(result,!result.wijzig);break;
+    case "mailopnieuw":if(result&&result.nr)pdfNaarAirtable(result,true,true);break;
   }
 });
 let rsz;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout(()=>{syncInd();if(S.page==="controle")mountSig()},150)});
