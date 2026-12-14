@@ -749,7 +749,7 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",plafond:"",secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",plafond:"",opslag:null,secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
 let resumePage=null;
@@ -1023,7 +1023,14 @@ function errText(e){
 }
 const ambiguous=e=>["server_unavailable","network","server_error"].includes(e?.code);
 const CODE_KEY="bk-toegang",ME_KEY="bk-me";
-let ME=null; // ingelogde verkoper {id,naam,rol}
+let ME=null; // ingelogde verkoper {id,naam,rol,opslag}
+/* Prijsopslag van de verkoper: bij een opslag (bijv. 10%) ziet hij alle prijzen zoveel hoger (zijn commissie zit erin).
+   De opslag hoort bij de order (S.opslag), zodat een beheerder die de order opent dezelfde prijzen ziet. */
+let RAW=null;
+const opslagF=()=>1+(Math.max(0,Math.min(50,Number(S.opslag)||0)))/100;
+function pasOpslagToe(){if(!RAW)return;const f=opslagF();if(data.f===f)return;data.f=f;const x=n=>typeof n==="number"&&n>0?r2(n*f):n;
+  data.pak=RAW.pak.map(p=>({...p,prijs:x(p.prijs),kost:x(p.kost)}));data.upg=RAW.upg.map(u=>({...u,prijs:x(u.prijs)}));
+  data.ond=Object.fromEntries(Object.entries(RAW.ond).map(([k,v])=>[k,x(v)]))}
 async function api(action,payload){
   let r;
   try{r=await fetch("/api",{method:"POST",headers:{"content-type":"application/json","x-access-code":store.get(CODE_KEY)||""},body:JSON.stringify({action,payload})})}
@@ -1045,7 +1052,7 @@ async function loadCatalog(){
     const upg=(up?.records||[]).filter(r=>cell(r,UPG.actief)).map(r=>({id:r.id,naam:cell(r,UPG.naam)||"",cat:selName(cell(r,UPG.cat))||"Extra",prijs:exactPrijs(cell(r,UPG.exact))?.prijs??Number(cell(r,UPG.prijs)||0),
       deals:(cell(r,UPG.deals)||[]).map(selName).filter(Boolean),eenheid:selName(cell(r,UPG.eenheid))||"stuk",perStuk:!!cell(r,UPG.perStuk),volg:Number(cell(r,UPG.volg)||0)})).sort((a,b)=>a.volg-b.volg);
     if(!pak.length)throw {code:"empty"};
-    data.pak=pak;data.upg=upg;data.live=true;
+    RAW={pak,upg,ond:data.ond};data.f=null;pasOpslagToe();data.live=true;
     Object.keys(S.upg).forEach(id=>{if(!upg.some(u=>u.id===id))delete S.upg[id]});
     conn={state:"connected",err:null};
   }catch(e){conn={state:"error",err:e?.code==="empty"?"Er staan geen actieve pakketten in Airtable.":errText(e)}}
@@ -1181,7 +1188,7 @@ async function loadOrders(){
 function parseOrder(o){try{const j=JSON.parse(o.json);return j&&j.S?j:null}catch{return null}}
 function openOrder(id){
   const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j)return;
-  S=Object.assign(blank(),j.S,{sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null});
+  S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null});
   pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;S.page="controle";save();render();window.scrollTo({top:0});
 }
 
@@ -1545,7 +1552,7 @@ function runProdSearch(key,q,type){
     try{const p=await api("searchArtikel",{q});
       if(pseq[key]!==seq)return;
       const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),groep:cell(r,ART.groep),
-        prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
+        prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
         zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
       items.sort((x,y)=>(y.groep===type)-(x.groep===type));
       psearch[key]={state:"done",items,toon:8};
@@ -1884,6 +1891,7 @@ function countUp(){
   requestAnimationFrame(tick);
 }
 function render(){
+  if(S.opslag==null&&ME&&!S.editId)S.opslag=ME.opslag||0;pasOpslagToe();
   if(S.page==="done"&&!result)S.page="start";
   if(S.page==="beheer"&&!isAdmin())S.page="start";
   if(!["start","done","orders","beheer"].includes(S.page)&&curIdx()<0){const all=ALL_PAGES.map(p=>p.id),i=all.indexOf(S.page);S.page=i<0?"klant":(all.slice(i).find(id=>pages().some(p=>p.id===id))||pages().at(-1).id)}
@@ -2045,10 +2053,10 @@ document.addEventListener("click",e=>{
     case "snew":ADM.nieuw=true;ADM.edit=null;ADM.msg=null;render();setTimeout(()=>$("#sf-naam")?.focus(),50);break;
     case "sfcancel":ADM.nieuw=false;ADM.edit=null;render();break;
     case "sfsave":{const v=k=>($("#sf-"+k)?.value||"").trim(),rol=$('[data-sfseg="rol"] [aria-pressed="true"]')?.dataset.sfv||"Verkoper",e=ADM.edit;
-      const payload={id:e?.id||null,naam:v("naam"),email:v("email"),tel:v("tel"),rol,actief:e?!!$("#sf-actief")?.checked:true,pinNodig:!!$("#sf-pin")?.checked};
+      const payload={id:e?.id||null,naam:v("naam"),email:v("email"),tel:v("tel"),rol,actief:e?!!$("#sf-actief")?.checked:true,pinNodig:!!$("#sf-pin")?.checked,opslag:Number($('[data-sfseg="opslag"] [aria-pressed="true"]')?.dataset.sfv||0)};
       admAction("adminSaveSeller",payload,r=>e?r.seller.naam+" is bijgewerkt."+(r.ordersBijgewerkt?" Naam aangepast op "+r.ordersBijgewerkt+" order(s).":""):r.seller.naam+" is toegevoegd. Code: "+r.seller.code).then(r=>{if(!r)return;
         ADM.sellers=e?ADM.sellers.map(x=>x.id===e.id?r.seller:x):[...ADM.sellers,r.seller].sort((x,y)=>x.naam.localeCompare(y.naam));ADM.edit=null;ADM.nieuw=false;
-        if(e&&e.id===ME?.id)setMe({...ME,naam:r.seller.naam});render()});break}
+        if(e&&e.id===ME?.id)setMe({...ME,naam:r.seller.naam,opslag:r.seller.opslag});render()});break}
     case "unlink":S.klant.relatieId=null;S.klant.relatieCode="";save();render();break;
     case "next":tryNext();break;
     case "force":step(1);break;
@@ -2171,16 +2179,17 @@ function bDash(){
 function niceStep(max){const raw=max/4,pow=Math.pow(10,Math.floor(Math.log10(raw||1))),n=raw/pow;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*pow}
 function codeMsg(s){return `Hoi ${s.naam.split(" ")[0]}, dit is je persoonlijke code voor het verkoopformulier van De Badkamer Expert: ${s.code}${s.pinNodig&&s.pin?`\nJe marge-PIN: ${s.pin} (je kunt hem zelf wijzigen)`:""}\nInloggen: ${location.origin}\nDeel deze codes met niemand.`}
 function bVerkopers(){
-  const e=ADM.edit,f=e||{naam:"",rol:"Verkoper",actief:true,email:"",tel:""};
+  const e=ADM.edit,f=e||{naam:"",rol:"Verkoper",actief:true,email:"",tel:"",opslag:0};
   const form=(ADM.nieuw||e)?`<div class="cbox sform"><div class="ch-head"><b>${e?"Verkoper wijzigen":"Nieuwe verkoper"}</b><span>${e?"":"Er wordt meteen een persoonlijke code gemaakt."}</span></div>
     <div class="form">${sfInp("naam","Naam",f.naam,{req:1})}${sfInp("email","E-mail",f.email,{type:"email",opt:1})}${sfInp("tel","Telefoon",f.tel,{type:"tel",opt:1})}
     <div class="fld"><span class="lb">Rol</span><div class="segc" data-sfseg="rol">${[["Verkoper","Verkoper"],["Beheerder","Beheerder"]].map(([v,t])=>`<button type="button" data-sfv="${v}" aria-pressed="${f.rol===v}">${t}</button>`).join("")}</div></div>
+    <div class="fld"><span class="lb">Prijzen die deze verkoper ziet</span><div class="segc" data-sfseg="opslag">${[...new Set([0,10,f.opslag||0])].sort((a,b)=>a-b).map(v=>`<button type="button" data-sfv="${v}" aria-pressed="${(f.opslag||0)===v}">${v?"+"+v+"%":"Normaal"}</button>`).join("")}</div><small class="hint">+10%: alle prijzen, het prijsvoorstel en de minimumprijs zijn 10% hoger. Die opslag is de commissie van de verkoper; de marge wordt erover berekend.</small></div>
     <label class="agree sm"><input type="checkbox" id="sf-pin" ${(e?f.pinNodig:f.rol!=="Beheerder")?"checked":""}><span><b>Marge-PIN nodig</b><small>Aan: de marge is alleen te zien na het invullen van een PIN (${PIN_MIN} minuten).</small></span></label>
     ${e?`<label class="agree sm"><input type="checkbox" id="sf-actief" ${f.actief?"checked":""}><span><b>Actief</b><small>Niet actief: de code werkt niet meer, de orders blijven bewaard.</small></span></label>`:""}</div>
     <div class="done-acts"><button class="btn primary" data-act="sfsave" ${ADM.busy?"disabled":""}>${ADM.busy?"Opslaan…":e?"Opslaan":"Toevoegen"}</button><button class="btn ghost" data-act="sfcancel">Annuleren</button></div></div>`:"";
   const rows=ADM.sellers.map(s=>{const n=ADM.orders.filter(o=>o.vid===s.id&&o.status==="Getekend").length;
     const wa=`https://wa.me/${telDigits(s.tel).replace(/^0/,"31")}?text=${encodeURIComponent(codeMsg(s))}`,ml=`mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent("Je code voor het verkoopformulier")}&body=${encodeURIComponent(codeMsg(s))}`;
-    return `<div class="sc ${s.actief?"":"off"}"><div class="sc-top"><span class="av">${esc(initials(s.naam))}</span><div class="sc-n"><b>${esc(s.naam)}</b><span>${s.rol==="Beheerder"?'<span class="rolb">Beheerder</span> ':""}${s.actief?"":'<span class="offb">Niet actief</span> '}${n} getekende order${n===1?"":"s"}${s.login?" · laatst ingelogd "+nlDateTime(s.login):" · nog niet ingelogd"}</span></div>
+    return `<div class="sc ${s.actief?"":"off"}"><div class="sc-top"><span class="av">${esc(initials(s.naam))}</span><div class="sc-n"><b>${esc(s.naam)}</b><span>${s.rol==="Beheerder"?'<span class="rolb">Beheerder</span> ':""}${s.actief?"":'<span class="offb">Niet actief</span> '}${s.opslag?`<span class="rolb">Prijzen +${s.opslag}%</span> `:""}${n} getekende order${n===1?"":"s"}${s.login?" · laatst ingelogd "+nlDateTime(s.login):" · nog niet ingelogd"}</span></div>
       <div class="sc-acts"><button class="btn sm" data-sedit="${s.id}">Wijzigen</button></div></div>
       <div class="codeline"><span class="lb">Code</span><code class="code">${esc(s.code||"—")}</code>
         <button class="btn sm" data-scopy="${s.id}">${ic("file")} Kopiëren</button>

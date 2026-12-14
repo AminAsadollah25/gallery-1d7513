@@ -18,7 +18,10 @@ const T = {
   ond: "tblCICnqPvxnwgIMp", // Badkamer onderdelen
   vk: "tblnRzUX5noE9m9tI",  // Badkamer verkopers
 };
-const VK = { pin: "fldARAfnb2znxUPll", pinNodig: "fld0FbGqHdULl25J1", totp: "fldmsWgatOTYF6qbZ", totpActief: "fldzP3GcWbJ5fSVkW", naam: "fld6VmxLgstYALSw8", code: "fldLhe0vT5aprB2wa", rol: "fldQ7HNWhZAdXdYvb", actief: "fldDUXrwsAlKyAtyQ", email: "fldTQS1d1uJhh7f9q", tel: "fldl1SX4CC5Dr1wO0", login: "fldxTp7YHGFNuvtaX", codeDatum: "fld1G8plSczHUdaPS" };
+const VK = { pin: "fldARAfnb2znxUPll", pinNodig: "fld0FbGqHdULl25J1", totp: "fldmsWgatOTYF6qbZ", totpActief: "fldzP3GcWbJ5fSVkW", naam: "fld6VmxLgstYALSw8", code: "fldLhe0vT5aprB2wa", rol: "fldQ7HNWhZAdXdYvb", actief: "fldDUXrwsAlKyAtyQ", email: "fldTQS1d1uJhh7f9q", tel: "fldl1SX4CC5Dr1wO0", login: "fldxTp7YHGFNuvtaX", codeDatum: "fld1G8plSczHUdaPS", opslag: "fldan2J4zfwdbTHwW" };
+// Prijsopslag van de verkoper (bijv. 10 = alle prijzen die hij ziet 10% hoger, voor zijn commissie), vastgelegd op de order
+const ORD_OPSLAG = "fldsobgilMgmYtf4k";
+const opslagVan = v => { const n = Math.round(Number(v) || 0); return n > 0 && n <= 50 ? n : 0; };
 // Goedkeuring bij een marge onder MIN_MARGE
 const GK = { status: "fldPh2hoNWj25e4CZ", marge: "fldZw5cPoH0mAxyoR", door: "fldd1qrripmYD4ipI", op: "fldXG6abccDsMUKD2", reactie: "fldYfSwgxFjcZtXUt", reden: "fld54kzLI9JV676mZ" };
 const MARGE_VELD = "fldNzctp3jsuKfwdJ", MIN_MARGE = 0.35;
@@ -90,15 +93,15 @@ function newCode() {
 }
 const userCache = new Map(); // code -> { user, t }
 const fails = new Map();     // ip -> { n, t }
-const vkUser = r => ({ id: r.id, naam: r.fields?.[VK.naam] || "", rol: r.fields?.[VK.rol] || "Verkoper", pinNodig: !!r.fields?.[VK.pinNodig] });
+const vkUser = r => ({ id: r.id, naam: r.fields?.[VK.naam] || "", rol: r.fields?.[VK.rol] || "Verkoper", pinNodig: !!r.fields?.[VK.pinNodig], opslag: opslagVan(r.fields?.[VK.opslag]) });
 async function whoIs(rawCode) {
   const code = normCode(rawCode);
   if (!code) return null;
-  if (code === normCode(process.env.ACCESS_CODE)) return { id: null, naam: "Beheer", rol: "Beheerder", nood: true, pinNodig: false };
+  if (code === normCode(process.env.ACCESS_CODE)) return { id: null, naam: "Beheer", rol: "Beheerder", nood: true, pinNodig: false, opslag: 0 };
   const c = userCache.get(code);
   if (c && Date.now() - c.t < 30000) return c.user;
   const recs = (await at("GET", T.vk, { query: {
-    returnFieldsByFieldId: true, maxRecords: 1, "fields[]": [VK.naam, VK.rol, VK.pinNodig],
+    returnFieldsByFieldId: true, maxRecords: 1, "fields[]": [VK.naam, VK.rol, VK.pinNodig, VK.opslag],
     filterByFormula: `AND({Actief},REGEX_REPLACE(UPPER({Code}&""),"[^A-Z0-9]","")=${str(code)})`,
   } })).records;
   const user = recs.length && recs[0].fields?.[VK.naam] ? vkUser(recs[0]) : null;
@@ -178,7 +181,7 @@ async function listAll(table, query, max = 3000) {
 const sellerOut = r => ({ id: r.id, naam: r.cellValuesByFieldId[VK.naam] || "", code: r.cellValuesByFieldId[VK.code] || "", rol: r.cellValuesByFieldId[VK.rol] || "Verkoper",
   actief: !!r.cellValuesByFieldId[VK.actief], email: r.cellValuesByFieldId[VK.email] || "", tel: r.cellValuesByFieldId[VK.tel] || "",
   login: r.cellValuesByFieldId[VK.login] || null, codeDatum: r.cellValuesByFieldId[VK.codeDatum] || null,
-  pin: r.cellValuesByFieldId[VK.pin] || "", pinNodig: !!r.cellValuesByFieldId[VK.pinNodig], totpActief: !!r.cellValuesByFieldId[VK.totpActief] });
+  pin: r.cellValuesByFieldId[VK.pin] || "", pinNodig: !!r.cellValuesByFieldId[VK.pinNodig], totpActief: !!r.cellValuesByFieldId[VK.totpActief], opslag: opslagVan(r.cellValuesByFieldId[VK.opslag]) });
 
 function pick(fields, allowed) {
   if (!fields || typeof fields !== "object") throw new Fail(400, "bad_request", "Geen velden.");
@@ -193,7 +196,7 @@ function pick(fields, allowed) {
 const actions = {
   ping: async (_, u) => {
     if (u.id) at("PATCH", `${T.vk}/${u.id}`, { body: { fields: { [VK.login]: new Date().toISOString() } } }).catch(() => {});
-    return { ok: true, me: { id: u.id, naam: u.naam, rol: u.rol, nood: !!u.nood, pinNodig: !!u.pinNodig } };
+    return { ok: true, me: { id: u.id, naam: u.naam, rol: u.rol, nood: !!u.nood, pinNodig: !!u.pinNodig, opslag: u.opslag || 0 } };
   },
 
   // Marge tonen: PIN controleren (5 fouten → 10 minuten wachten)
@@ -269,6 +272,7 @@ const actions = {
       // De verkoper komt van de inlogcode, nooit uit de browser
       f[O.verkoper] = u.naam;
       if (u.id) f[O.verkoperId] = u.id;
+      f[ORD_OPSLAG] = u.opslag || 0;
     }
     // Marge onder 35%: tekenen kan alleen met goedkeuring van een beheerder
     const m = f[MARGE_VELD];
@@ -448,7 +452,7 @@ const actions = {
     return { sellers: recs.map(sellerOut) };
   },
 
-  adminSaveSeller: async ({ id, naam, rol, actief, email, tel, pinNodig }, u) => {
+  adminSaveSeller: async ({ id, naam, rol, actief, email, tel, pinNodig, opslag }, u) => {
     mustAdmin(u);
     naam = String(naam || "").trim().replace(/\s+/g, " ").slice(0, 60);
     if (!naam) throw new Fail(400, "bad_request", "Vul een naam in.");
@@ -461,6 +465,7 @@ const actions = {
     const zelfdeNaam = await list(T.vk, { filterByFormula: `LOWER(TRIM({Naam}))=${str(naam.toLowerCase())}`, "fields[]": [VK.naam] });
     if (zelfdeNaam.some(r => r.id !== id)) throw new Fail(400, "bad_request", "Er is al een verkoper met deze naam.");
     const fields = { [VK.naam]: naam, [VK.rol]: rol, [VK.actief]: !!actief, [VK.email]: email || null, [VK.tel]: tel || null, [VK.pinNodig]: pinNodig == null ? rol !== "Beheerder" : !!pinNodig };
+    if (opslag != null) fields[VK.opslag] = opslagVan(opslag);
     let rec, oudeNaam = null;
     if (id) {
       const old = await at("GET", `${T.vk}/${id}`, { query: { returnFieldsByFieldId: true } });
