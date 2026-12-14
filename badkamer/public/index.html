@@ -864,7 +864,7 @@ const pkgChosen=()=>dealCfg().model==="badkamer"?!!(S.deal||S.toilet||S.bad):dea
 
 /* ================= pages ================= */
 const ALL_PAGES=[
-  {id:"klant",phase:0,title:"Wie is de klant?",t2:"Zoek in Exact of voer een nieuwe klant in.",view:pKlant,req:[["klant.naam","Naam"],["klant.tel1","Telefoonnummer"],["klant.email","E-mailadres"]]},
+  {id:"klant",phase:0,title:"Wie is de klant?",t2:"Zoek in Exact of voer een nieuwe klant in.",view:pKlant,req:[["klant.naam","Naam"],["klant.tel1","Telefoonnummer"],["klant.email","E-mailadres"],["klant.idnr","Nummer identiteitsbewijs"]]},
   {id:"adres",phase:0,title:"Adres en situatie",t2:"Waar komt de nieuwe badkamer?",view:pAdres,req:[["klant.postcode","Postcode"],["klant.huisnr","Huisnummer"],["klant.straat","Straat"],["klant.plaats","Woonplaats"],["klant.woningtype","Type woning"],["klant.parkeren","Parkeren"]]},
   {id:"deal",phase:1,title:"Kies de deal",t2:"Welke all-in deal past bij de klant?",view:pDeal,req:[["deal","Soort deal"]]},
   {id:"pakket",phase:1,title:"Pakket en prijs",t2:"Toilet of bad erbij, en wat betaalt de klant?",view:pPakket},
@@ -880,6 +880,16 @@ const visible=()=>pages();
 const curIdx=()=>pages().findIndex(p=>p.id===S.page);
 const curPage=()=>pages().find(p=>p.id===S.page);
 const inFlow=()=>curIdx()>=0;
+/* Sanitair en tegels: elk onderdeel moet een keuze hebben, met de gegevens die bij die keuze horen */
+function sanMissing(keys){const m=[];
+  sanGroups().filter(([k])=>keys.includes(k)).forEach(([,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key]||{};
+    if(!s.mode){m.push(["san."+key,label+": gekozen, kiest later of niet nodig"]);return}
+    if(s.mode==="weet"){if(!String(s.code||"").trim())m.push(["san."+key,label+": artikel"]);
+      if(extra==="voeg"&&!String(s.voeg||"").trim())m.push(["san."+key,label+": voegkleur"]);
+      if(extra==="haaks"&&!s.haaks)m.push(["san."+key,label+": haaks links of rechts"])}
+    if(s.mode==="later"){if(data.lev.length&&!levOf(s.lev))m.push(["san."+key,label+": leverancier"]);
+      if(g.type==="Tegels"&&!s.formaat)m.push(["san."+key,label+": formaat"])}}));
+  return m}
 function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,path);return v==null||String(v).trim()===""});
   if(p.id==="klant"&&!emailOk(S.klant.email))m.push(["klant.email","Geldig e-mailadres"]);
   if(p.id==="adres"&&!S.klant.afleverIdem&&!S.klant.aflever.trim())m.push(["klant.aflever","Afleveradres"]);
@@ -891,7 +901,8 @@ function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,
   if(p.id==="pakket"&&md==="vloer"){if(!S.vloer.pak)m.push(["vloer.pak","Pakket"]);if(!(S.vloer.m2>0))m.push(["vloer.m2","Aantal m²"]);if(!S.vloer.visgraat)m.push(["vloer.visgraat","Visgraat ja of nee"])}
   if(p.id==="opties"&&md==="toilet"&&!(S.klant.budget>0))m.push(["klant.budget","Prijs voor de klant"]);
   if(p.id==="opties"&&md==="vloer"){if(S.vloer.plinten&&(!(S.vloer.plM>0)||!S.vloer.plType))m.push(["vloer.plM","Plinten: meters en soort"]);if(S.vloer.vv&&!S.vloer.ondergrond)m.push(["vloer.ondergrond","Type ondergrond"])}
-  if(p.id==="sanitair"&&md==="toilet")SAN.toiletRen.items.forEach(([key,l])=>{if(!S.san[key]?.mode)m.push(["san."+key,l])});
+  if(p.id==="adres"&&!S.klant.medium)m.push(["klant.medium","Hoe kent de klant ons (medium)"]);
+  if(p.id==="sanitair"||p.id==="tegels")m.push(...sanMissing(p.id==="tegels"?["tegels"]:["meubel","douche","bad","toilet","toiletRen"]));
   return m}
 function pageDone(p){if(!S.seen[p.id]||pageMissing(p).length)return false;
   if(p.id==="sanitair"){const s=sanStats(["meubel","douche","bad","toilet","toiletRen"]);return s.done===s.n}
@@ -918,7 +929,12 @@ function missing(status){
     if(md==="badkamer"&&!(k.budget>0))m.push(["pakket","Prijs voor de klant"]);
     if(md==="toilet"&&!(k.budget>0))m.push(["opties","Prijs voor de klant"]);
     if(md==="vloer"&&(!S.vloer.pak||!(S.vloer.m2>0)||!S.vloer.visgraat))m.push(["pakket","Pakket, m² en visgraat"]);
-    if(md==="toilet"&&SAN.toiletRen.items.some(([key])=>!S.san[key]?.mode))m.push(["sanitair","Alle toilet-onderdelen"]);
+    if(!String(k.idnr||"").trim())m.push(["klant","Nummer identiteitsbewijs"]);
+    if(!k.medium)m.push(["adres","Medium (hoe kent de klant ons)"]);
+    if(!String(S.plaats||"").trim())m.push(["controle","Plaats van ondertekening"]);
+    const ids=pages().map(x=>x.id);
+    if(ids.includes("sanitair")&&sanMissing(["meubel","douche","bad","toilet","toiletRen"]).length)m.push(["sanitair","Alle sanitair-onderdelen"]);
+    if(ids.includes("tegels")&&sanMissing(["tegels"]).length)m.push(["tegels","Alle tegels"]);
     if(md==="materiaal"&&!(totals().pp>0))m.push(["tegels","Minstens één artikel met prijs"]);
     const zp=zonderPrijs();if(zp.length)m.push([md==="materiaal"?"tegels":"opties","Prijs ontbreekt in Exact: "+zp.join(", ")]);
     if(!akkoordGeldig())m.push(["controle","Akkoord van de klant"]);
@@ -1366,7 +1382,7 @@ function pKlant(){
   return `${top}<div class="block"><span class="block-t">${k.relatieId?"Gegevens klant":"Gegevens nieuwe klant"}</span><div class="form">
   ${inp("klant.naam","Naam",{req:1,full:1,ac:"name",ph:"Bijv. Fam. Devilee"})}
   ${inp("klant.tel1","Telefoonnummer",{req:1,type:"tel",ac:"tel",ph:"06 12345678",fmt:"tel"})}${inp("klant.tel2","Tweede telefoonnummer",{opt:1,type:"tel",fmt:"tel"})}
-  ${inp("klant.email","E-mailadres",{req:1,type:"email",ac:"email",ph:"naam@voorbeeld.nl"})}${inp("klant.idnr","Nummer identiteitsbewijs",{opt:1})}</div></div><div id="dupe"></div>`}
+  ${inp("klant.email","E-mailadres",{req:1,type:"email",ac:"email",ph:"naam@voorbeeld.nl"})}${inp("klant.idnr","Nummer identiteitsbewijs",{req:1})}</div></div><div id="dupe"></div>`}
 /* Adres: postcode + huisnummer → straat en plaats via PDOK (Kadaster, gratis en openbaar) */
 function splitAdres(k){if(!k.straat&&!k.huisnr&&k.adres){const m=String(k.adres).trim().match(/^(.*?)\s+(\d+\s*[a-zA-Z]?(?:[\s\-\/]*\w+)?)$/);if(m){k.straat=m[1];k.huisnr=m[2].replace(/\s+/g,"")}else k.straat=k.adres}}
 const adresUit=k=>[String(k.straat||"").trim(),String(k.huisnr||"").trim()].filter(Boolean).join(" ");
@@ -1564,7 +1580,7 @@ function pControle(){
     <div class="sigfonts">${SIG_FONTS.map(([n,f],i)=>`<button type="button" class="sigfont" data-sigfont="${i}" aria-pressed="${(S.sigFont||0)===i&&!!S.sig}" style="font-family:${f}" aria-label="Lettertype ${n}"><span>${esc(S.sigText||k.naam||"Uw naam")}</span><small>${n}</small></button>`).join("")}</div>`
   :`<div class="sigbox ${S.sig?"has":""}" id="sigbox"><canvas id="sig" aria-label="Tekenvlak voor de handtekening"></canvas><span class="base"></span><span class="ph">${ic("pen")} Teken hier met je vinger</span></div>`}
     <div class="sig-bar"><span class="hint">${S.sigMode==="type"?"Getypte handtekening":"Getekende handtekening"} · ${esc(k.naam||"Klant")} · ${nlDate(S.orderdatum)}</span><button class="btn sm ghost" data-act="sigclear" ${S.sig?"":"disabled"}>Wissen</button></div>
-    <div class="form">${inp("plaats","Plaats van ondertekening",{opt:1,ph:"Bijv. Zwijndrecht"})}</div></div>
+    <div class="form">${inp("plaats","Plaats van ondertekening",{req:1,ph:"Bijv. Zwijndrecht"})}</div></div>
   ${submitErr?`<div class="note err"><span><b>Niet opgeslagen.</b> ${esc(submitErr)}</span></div>`:""}
   ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}
   <div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`;
