@@ -165,6 +165,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .qty output{min-width:28px;text-align:center;font-size:15px;font-weight:600}
 
 /* sanitair */
+.prijs-deel{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--sep)}.prijs-deel:first-of-type{border-top:0;padding-top:0}.pd-n{font-size:15px}.voorstel{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.voorstel .lb{margin-right:4px}.prijs-later span{display:flex;gap:8px;align-items:flex-start}
 .delen .dl{display:grid;border:1px solid var(--sep);border-radius:14px;overflow:hidden}.delen .dr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--sep)}.delen .dr:first-child{border-top:0}.delen .dr.on{background:var(--accent-soft)}.delen .dr b{flex:1;min-width:0}.delen .dn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg3);font-size:13px;font-weight:600;flex:none}.delen .dr.on .dn{background:var(--accent);color:#fff}.delen>.btn{justify-self:start;margin-top:10px}.deel-hint{margin:-4px 0 8px}.deel-tag{color:var(--accent);font-weight:600}
 .si{display:grid;gap:12px;padding:14px 16px;position:relative}.si.bad{background:rgb(255 59 48 / .06);box-shadow:inset 3px 0 0 #FF3B30}.si.bad .err{font-size:13px}
 .si-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -896,7 +897,7 @@ const ALL_PAGES=[
   {id:"klant",phase:0,title:"Wie is de klant?",t2:"Zoek in Exact of voer een nieuwe klant in.",view:pKlant,req:[["klant.naam","Naam"],["klant.tel1","Telefoonnummer"],["klant.email","E-mailadres"],["klant.idnr","Nummer identiteitsbewijs"]]},
   {id:"adres",phase:0,title:"Adres en situatie",t2:"Waar komt de nieuwe badkamer?",view:pAdres,req:[["klant.postcode","Postcode"],["klant.huisnr","Huisnummer"],["klant.straat","Straat"],["klant.plaats","Woonplaats"],["klant.woningtype","Type woning"],["klant.parkeren","Parkeren"]]},
   {id:"deal",phase:1,title:"Kies de deal",t2:"Welke all-in deal past bij de klant?",view:pDeal,req:[["deal","Soort deal"]]},
-  {id:"pakket",phase:1,title:"Pakket en prijs",t2:"Toilet of bad erbij, en wat betaalt de klant?",view:pPakket},
+  {id:"pakket",phase:1,title:"Pakket",t2:"Toilet of bad erbij, en welk pakket?",view:pPakket},
   {id:"opties",phase:2,title:"Upgrades en extra's",t2:"Maak de badkamer compleet.",view:pOpties},
   {id:"sanitair",phase:3,title:"Sanitair",t2:"Al gekozen, of kiest de klant later?",view:()=>pSan(["meubel","douche","bad","toilet","toiletRen"])},
   {id:"tegels",phase:3,title:"Tegels",t2:"En welke voegkleur?",view:()=>pSan(["tegels"])},
@@ -926,9 +927,8 @@ function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,
   if(p.id==="adres"&&S.klant.parkeren==="Betaald parkeren"&&!String(S.klant.parkeerkosten||"").trim())m.push(["klant.parkeerkosten","Kosten parkeren"]);
   if(p.id==="opties"&&spotjesVraag()&&!S.plafond)m.push(["plafond","Vraag over verlaagd plafond"]);
   const md=dealCfg().model;
-  if(p.id==="pakket"&&md==="badkamer"&&!(S.klant.budget>0))m.push(["klant.budget","Prijs voor de klant"]);
+  if(p.id==="betaling")alleSecties().forEach((o,i)=>{if(["badkamer","toilet"].includes(dealCfg(o).model)&&!(Number(o.budget)>0))m.push([prijsPad(i),"Prijs voor de klant"+(meerdereDelen()?" ("+deelNaam(o,i)+")":"")])});
   if(p.id==="pakket"&&md==="vloer"){if(!S.vloer.pak)m.push(["vloer.pak","Pakket"]);if(!(S.vloer.m2>0))m.push(["vloer.m2","Aantal m²"]);if(!S.vloer.visgraat)m.push(["vloer.visgraat","Visgraat ja of nee"])}
-  if(p.id==="opties"&&md==="toilet"&&!(S.klant.budget>0))m.push(["klant.budget","Prijs voor de klant"]);
   if(p.id==="opties"&&md==="vloer"){if(S.vloer.plinten&&(!(S.vloer.plM>0)||!S.vloer.plType))m.push(["vloer.plM","Plinten: meters en soort"]);if(S.vloer.vv&&!S.vloer.ondergrond)m.push(["vloer.ondergrond","Type ondergrond"])}
   if(p.id==="adres"&&!S.klant.medium)m.push(["klant.medium","Hoe kent de klant ons (medium)"]);
   if(p.id==="sanitair"||p.id==="tegels")m.push(...sanMissing(p.id==="tegels"?["tegels"]:["meubel","douche","bad","toilet","toiletRen"]));
@@ -939,9 +939,10 @@ function pageDone(p){if(!S.seen[p.id]||pageMissing(p).length)return false;
   if(p.id==="controle")return false;return true}
 // Gedeelde gegevens gelden voor de hele order; deal, pakket, opties, sanitair en tegels per deel
 const DEEL_PAGINAS=new Set(["deal","pakket","opties","sanitair","tegels"]);
+const isDeelX=x=>DEEL_PAGINAS.has(x[0])||(x[0]==="betaling"&&x[1]==="Prijs voor de klant");
 function missing(status){const m=missingDeel(status);if(!meerdereDelen())return m;
-  const L=alleSecties(),a=actiefIdx(),uit=m.filter(x=>!DEEL_PAGINAS.has(x[0]));
-  L.forEach((o,i)=>(i===a?m:metSectie(o,()=>missingDeel(status))).filter(x=>DEEL_PAGINAS.has(x[0]))
+  const L=alleSecties(),a=actiefIdx(),uit=m.filter(x=>!isDeelX(x));
+  L.forEach((o,i)=>(i===a?m:metSectie(o,()=>missingDeel(status))).filter(isDeelX)
     .forEach(x=>uit.push([i===a?x[0]:"deel:"+i+":"+x[0],`Deel ${i+1} (${o.deal||"geen deal"}): ${x[1]}`])));
   return uit}
 function missingDeel(status){
@@ -962,8 +963,7 @@ function missingDeel(status){
     if(!k.afleverIdem&&!k.aflever.trim())m.push(["adres","Afleveradres"]);
     if(!S.deal)m.push(["deal","Soort deal"]);
     const md=dealCfg().model;
-    if(md==="badkamer"&&!(k.budget>0))m.push(["pakket","Prijs voor de klant"]);
-    if(md==="toilet"&&!(k.budget>0))m.push(["opties","Prijs voor de klant"]);
+    if((md==="badkamer"||md==="toilet")&&!(k.budget>0))m.push(["betaling","Prijs voor de klant"]);
     if(md==="vloer"&&(!S.vloer.pak||!(S.vloer.m2>0)||!S.vloer.visgraat))m.push(["pakket","Pakket, m² en visgraat"]);
     if(!String(k.idnr||"").trim())m.push(["klant","Nummer identiteitsbewijs"]);
     if(!k.medium)m.push(["adres","Medium (hoe kent de klant ons)"]);
@@ -1496,8 +1496,7 @@ function pPakket(){if(dealCfg().model==="vloer")return pVloerPakket();const p=pa
   return `<div class="opts two">${opt('data-flip="toilet"',S.toilet,ic("toilet"),"Toilet in de badkamer","Montage van een toilet in dezelfde ruimte")}${opt('data-flip="bad"',S.bad,ic("bath"),"Bad","Badmontage met badkraan")}</div>
   <div class="block"><span class="block-t">Pakket</span><div class="opts three">${data.pak.filter(isAbc).map(x=>`<button type="button" class="opt pk" data-pkg="${esc(x.code)}" aria-pressed="${!!p&&p.code===x.code}"><span class="tick">${ic("check")}</span>${emblem(x.code,52)}<span class="pk-n"><small>Pakket ${esc(x.code)}</small>${esc(pTitel(x))}</span><span class="d">${esc(x.oms||x.naam)}</span></button>`).join("")}</div>
   <span class="hint">Volgt automatisch uit toilet en bad. Je kunt ook direct op een pakket tikken.</span></div>
-  <div class="block"><span class="block-t">Prijs voor de klant<small>Het bedrag dat met de klant is afgesproken. Upgrades en extra's komen hier later bij.</small></span>
-  <div class="form price-row">${inp("klant.budget","Prijs incl. btw",{req:1,type:"number",num:1,euro:1})}<div class="mg-slot">${margeBtn(totals(),"lg")}</div></div></div>`}
+  <div class="note prijs-later"><span>${ic("cal")} De prijs voor de klant vul je aan het eind in, bij <b>Prijs en aanbetaling</b>. Daar zie je ook een voorgestelde prijs en de marge.</span></div>`}
 /* Regels uit de feedback: sommige opties trekken een andere mee of krijgen een notitie */
 const upgBy=re=>data.upg.find(u=>re.test(u.naam));
 const isMuurTrigger=u=>/nisje|inbouwkranen|inbouwdouche/i.test(u.naam);
@@ -1531,8 +1530,7 @@ function pOpties(){if(dealCfg().model==="vloer")return pVloerOpties();
     const vraag=q&&/^spot/i.test(u.naam)?`<div class="li-q"><span>Heeft de klant al een verlaagd plafond?</span><div class="segc">${[["ja","Ja"],["nee","Nee"]].map(([v,t])=>`<button type="button" data-plafond="${v}" aria-pressed="${S.plafond===v}">${t}</button>`).join("")}</div>${S.plafond==="nee"?`<span class="hint">Verlaagd plafond excl. spots is toegevoegd.</span>`:""}${warnFor==="opties"&&!S.plafond?'<span class="err">Beantwoord deze vraag</span>':""}</div>`:"";
     return `<div class="li ${q?"on":""}${vraag?" has-q":""}"><div class="tx"><span class="nm">${esc(u.naam)}</span><span class="pr num">${q>1?`${q} × ${eur(u.prijs)} = ${eur(q*u.prijs)}`:eur(u.prijs)+(u.perStuk&&!q?" per stuk":"")}</span>${[noot,muur,trig].filter(Boolean).map(n=>`<span class="noot">${ic("check")} ${esc(n)}</span>`).join("")}</div>${ctl}${vraag}</div>`};
   const incl=isToilet?[]:[S.toilet&&"Toilet in badkamer",S.bad&&"Badmontage"].filter(Boolean);
-  const prijsBlok=isToilet?`<div class="block"><span class="block-t">Prijs voor de klant<small>Het bedrag dat met de klant is afgesproken. De opties hieronder komen erbij.</small></span>
-    <div class="form price-row">${inp("klant.budget","Prijs incl. btw",{req:1,type:"number",num:1,euro:1})}<div class="mg-slot">${margeBtn(totals(),"lg")}</div></div></div>`:"";
+  const prijsBlok=isToilet?`<div class="note prijs-later"><span>${ic("cal")} De prijs voor de klant vul je aan het eind in, bij <b>Prijs en aanbetaling</b>. Daar zie je ook een voorgestelde prijs en de marge.</span></div>`:"";
   const sec=(t,cat,pre="")=>{const l=data.upg.filter(u=>u.cat===cat&&upgVoorDeal(u));return `<div class="block"><span class="block-t">${t}</span><div class="list">${pre}${l.map(row).join("")||'<p class="hint">Er staan geen opties aan in Airtable.</p>'}</div></div>`};
   return prijsBlok+sec("Arbeid upgrades","Arbeid upgrade",incl.map(n=>`<div class="li incl"><div class="tx"><span class="nm">${n}</span><span class="pr">Zit in het pakket</span></div><span class="badge">Inbegrepen</span></div>`).join(""))+sec("Extra's","Extra");
 }
@@ -1592,12 +1590,22 @@ function totalCard(t){return `<div class="total"><span class="k">Totaal incl. bt
   ${t.aan?`<div class="row"><span>Aanbetaling</span><b class="num">${eur(t.aan)}</b></div>`:""}
   ${t.al?`<div class="row"><span>Al betaald in showroom</span><b class="num">${eur(t.al)}</b></div>`:""}
   ${t.aan||t.al?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}</div>`}
+/* Prijs voor de klant: pas aan het eind, per deel, met een voorgestelde prijs en de marge erbij */
+const prijsPad=i=>i===actiefIdx()?"klant.budget":`secties.${i<actiefIdx()?i:i-1}.budget`;
+function prijsVoorstel(t){const b=t.m?.base||0;if(!(b>0))return null;const r=x=>Math.max(0,Math.ceil((b/(1-x)-(t.ups||0)+(t.k||0))/50)*50);return {goed:r(MARGE.goed),min:r(MARGE_MIN)}}
+function prijsBlok(){const L=alleSecties(),a=actiefIdx(),multi=L.length>1;
+  const rows=L.map((o,i)=>{if(!["badkamer","toilet"].includes(dealCfg(o).model))return "";
+    const t=i===a?totals():metSectie(o,()=>totals()),path=prijsPad(i),v=prijsVoorstel(t);
+    return `<div class="prijs-deel">${multi?`<b class="pd-n">${esc(deelNaam(o,i))}</b>`:""}<div class="form price-row">${inp(path,"Prijs incl. btw",{req:1,type:"number",num:1,euro:1})}<div class="${i===a?"mg-slot":"mg-deel"}"${i===a?"":` data-mgdeel="${i}"`}>${margeBtn(t,"lg")}</div></div>
+      ${v?`<div class="voorstel intern"><span class="lb">Voorgestelde prijs</span><button type="button" class="chip" data-voorstel="${path}" data-v="${v.goed}">${eur(v.goed)} · goede marge</button>${margeOpen()?`<button type="button" class="chip" data-voorstel="${path}" data-v="${v.min}">${eur(v.min)} · minimaal 35%</button>`:""}</div>`
+        :`<span class="hint intern">Geen voorgestelde prijs: de kostprijs van dit pakket staat nog niet in Airtable.</span>`}</div>`}).join("");
+  return rows?`<div class="block"><span class="block-t">Prijs voor de klant<small>${multi?"Per deel. ":""}Het bedrag voor het pakket; upgrades en extra's komen erbij.</small></span>${rows}</div>`:""}
 function delenLijst(){const L=alleSecties(),T=totalsAll();
   return `<div class="block"><span class="block-t">Opbouw per deel</span><div class="lines">${L.map((o,i)=>`<div class="ln"><span>${esc(deelNaam(o,i))}</span><span class="num">${eur(T.delen[i])}</span></div>`).join("")}</div></div>`}
 function pBetaling(){const t=totals(),k=S.klant;
-  if(meerdereDelen())return `${delenLijst()}${totalCard(totalsAll())}
+  if(meerdereDelen())return `${prijsBlok()}${delenLijst()}${totalCard(totalsAll())}
   <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?inp("pay.korting","Korting op "+deelNaam({deal:S.deal},actiefIdx()),{type:"number",num:1,euro:1,opt:1,cls:"intern",hint:"Korting geldt per deel. Open een ander deel met Wijzig om daar korting te geven."}):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
-  return `<div class="block"><span class="block-t">Opbouw</span><div class="lines">
+  return `${prijsBlok()}<div class="block"><span class="block-t">Opbouw</span><div class="lines">
     <div class="ln"><span>${esc(t.p?pFull(t.p):"Pakket")}</span><span class="num">${eur(t.pp)}</span></div>
     ${upgLines().map(l=>`<div class="ln"><span>${l.qty>1?l.qty+" × ":""}${esc(l.u.naam)}</span><span class="num">${eur(l.sum)}</span></div>`).join("")}
     ${t.k?`<div class="ln disc"><span>Korting</span><span class="num">−${eur(t.k)}</span></div>`:""}</div></div>
@@ -1776,7 +1784,7 @@ function levPop(key){const est=data.ond[key],adv=levAdvies(key),cur=S.san[key]?.
   return `<div class="mgp-h"><b>${esc(lab)}</b><span class="num" style="font-size:14px;font-weight:500;color:var(--label2)">${est?"schatting "+eur(est):"geen schatting"}</span></div>
     <div class="lvs"><div class="lv hd"><i></i><span>Leverancier</span><span>Prijs</span><b>Marge</b></div>${rows}</div>
     <p>${!est?"Vul de geschatte prijs in bij Badkamer onderdelen in Airtable.":totals().m.lvl==="none"?geenMargeTekst():a?`Advies: <b>${esc(a.naam)}</b>, de beste keuze die de marge ${totals({key,lev:a.id}).m.pct>=MARGE.goed?"boven 50%":totals({key,lev:a.id}).m.pct>=MARGE.laag?"boven 30%":"zo hoog mogelijk"} houdt.`:""}</p>`}
-let mgOpen=null;
+let mgOpen=null,prijsT=null;
 function showMg(btn){const pop=$("#mgpop");mgOpen=btn;pop.innerHTML=btn.dataset.levkey?levPop(btn.dataset.levkey):margePop();pop.dataset.lvl=btn.dataset.lvl;
   const r=btn.getBoundingClientRect(),w=Math.min(btn.dataset.levkey?340:300,innerWidth-24),h=pop.offsetHeight||220;
   let x=Math.min(Math.max(12,r.left+r.width/2-w/2),innerWidth-w-12),y=r.top-h-10;if(y<12)y=r.bottom+10;
@@ -1874,7 +1882,9 @@ function render(){
   document.body.classList.toggle("mg-dicht",!margeOpen());
   renderNav();renderVis();renderView();renderFoot();renderBon();countUp();syncInd();
 }
-function soft(){queueMicrotask(()=>{const s=$(".mg-slot");if(s)patch(s,margeBtn(totals(),"lg"));if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levkey):margePop()});renderNav();renderVis();renderFoot();renderBon();countUp();syncInd();
+function soft(){queueMicrotask(()=>{const s=$(".mg-slot");if(s)patch(s,margeBtn(totals(),"lg"));
+  document.querySelectorAll("[data-mgdeel]").forEach(el=>{const o=alleSecties()[+el.dataset.mgdeel];if(o)patch(el,margeBtn(metSectie(o,()=>totals()),"lg"))});
+if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levkey):margePop()});renderNav();renderVis();renderFoot();renderBon();countUp();syncInd();
   if(S.page==="start")document.querySelectorAll('#view [data-act="start"],#view [data-act="orders"]').forEach(b=>b.disabled=!S.verkoper.trim())}
 function go(id){
   const from=curIdx(),toI=pages().findIndex(p=>p.id===id);
@@ -1925,6 +1935,8 @@ function exportSig(c,r){
 }
 
 /* ================= events ================= */
+// Prijsstap: na het verlaten van een veld totalen, voorstellen en delen opnieuw tonen (niet tijdens het typen)
+document.addEventListener("focusout",e=>{if(S.page==="betaling"&&e.target.matches?.("input[data-bind]")){clearTimeout(prijsT);prijsT=setTimeout(()=>{if(S.page==="betaling"&&!document.activeElement?.matches?.("input,textarea"))render()},120)}});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
   if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;soft();return}
@@ -1950,6 +1962,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&inFlow()&&e.target.tagName==="INPUT"&&e.target.type!=="search"&&!e.target.dataset.prodq&&!e.isComposing){e.preventDefault();tryNext()}});
 document.addEventListener("click",e=>{
   const b=e.target.closest("button,[data-act]");if(!b||b.disabled)return;const d=b.dataset;
+  if(d.voorstel){setPath(S,d.voorstel,+d.v);save();render();return}
   if(d.deel!=null){wisselDeel(+d.deel);return}
   if(d.deeldel!=null){deelVerwijderen(+d.deeldel);return}
   if(d.page){if(d.page.startsWith("deel:")){const [,i,pg]=d.page.split(":");wisselDeel(+i,pg);return}go(d.page);return}
