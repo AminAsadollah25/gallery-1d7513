@@ -1,0 +1,70 @@
+# Zet het verkoopformulier automatisch op verkoop.expertgroepnederland.nl (mijndomein / Plesk)
+# bij elke push naar deze branch die het formulier of de PHP-server verandert.
+#
+# Nodig (GitHub > Settings > Secrets and variables > Actions > New repository secret):
+#   VERKOOP_FTP_USER      FTP-gebruiker uit Plesk (met als map de verkoop-map)
+#   VERKOOP_FTP_PASSWORD  wachtwoord van die FTP-gebruiker
+# badkamer-config.php staat buiten de website-map en wordt hier nooit aangeraakt.
+name: Deploy verkoop
+
+on:
+  push:
+    branches: [claude/magical-cannon-9u7hzz]
+    paths:
+      - badkamer/public/**
+      - badkamer/php/**
+      - .github/workflows/deploy-verkoop.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-verkoop
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FTP_HOST: server149.mijndomeinhosting.nl
+      FTP_USER: ${{ secrets.VERKOOP_FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.VERKOOP_FTP_PASSWORD }}
+      SITE: https://verkoop.expertgroepnederland.nl
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controle PHP
+        run: php -l badkamer/php/api.php
+
+      - name: Uploaden via FTPS
+        run: |
+          if [ -z "$FTP_USER" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::warning::VERKOOP_FTP_USER / VERKOOP_FTP_PASSWORD ontbreken nog; niets geüpload."
+            exit 0
+          fi
+          printf 'machine %s login %s password %s\n' "$FTP_HOST" "$FTP_USER" "$FTP_PASSWORD" > "$RUNNER_TEMP/netrc"
+          chmod 600 "$RUNNER_TEMP/netrc"
+          up() { # lokaal bestand, naam op de server; eerst als .new, dan hernoemen (geen halve bestanden live)
+            curl --fail --silent --show-error --ssl-reqd --netrc-file "$RUNNER_TEMP/netrc" \
+              --retry 3 --retry-delay 5 \
+              -T "$1" "ftp://$FTP_HOST/$2.new" \
+              -Q "-RNFR $2.new" -Q "-RNTO $2"
+            echo "ok: $2"
+          }
+          up badkamer/php/.htaccess   .htaccess
+          up badkamer/public/logo.svg logo.svg
+          up badkamer/php/api.php     api.php
+          up badkamer/public/index.html index.html
+          rm -f "$RUNNER_TEMP/netrc"
+
+      - name: Controle live site
+        if: env.FTP_USER != ''
+        run: |
+          sleep 3
+          diff <(curl -fsS "$SITE/") badkamer/public/index.html > /dev/null && echo "index.html is live"
+          code=$(curl -s -o /tmp/ping.json -w '%{http_code}' -X POST "$SITE/api" \
+            -H 'Content-Type: application/json' -H 'X-Access-Code: GEEN-CODE' -d '{"action":"ping"}')
+          cat /tmp/ping.json; echo
+          [ "$code" = "401" ] || { echo "::error::/api gaf $code in plaats van 401"; exit 1; }
