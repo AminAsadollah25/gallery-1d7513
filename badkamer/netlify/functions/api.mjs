@@ -109,6 +109,9 @@ async function whoIs(rawCode) {
   return user;
 }
 const isAdmin = u => u?.rol === "Beheerder";
+// Controleur (eindbezoek na het inmeten): ziet en wijzigt alle orders, maar maakt geen nieuwe
+const isCtrl = u => u?.rol === "Controleur";
+const alleOrders = u => isAdmin(u) || isCtrl(u);
 
 // ---------- Google Authenticator (TOTP, RFC 6238) ----------
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -142,7 +145,7 @@ const pinFails = new Map(); // verkoper -> { n, t }
 function mustAdmin(u) { if (!isAdmin(u)) throw new Fail(403, "forbidden", "Alleen voor beheerders."); }
 // Een verkoper mag alleen zijn eigen orders zien en wijzigen
 function mustOwn(u, fields) {
-  if (isAdmin(u)) return;
+  if (alleOrders(u)) return;
   if (!fields || fields[O.verkoperId] !== u.id) throw new Fail(403, "forbidden", "Deze order is van een andere verkoper.");
 }
 // Geschiedenis bij wijzigingen van getekende orders: oude waarden en oude PDF's bewaren, niets gaat verloren
@@ -267,6 +270,7 @@ const actions = {
   saveOrder: async ({ id, fields, totp }, u) => {
     const f = pick(fields, ORD_WRITE);
     if (id != null && !isRec(id)) throw new Fail(400, "bad_request", "Ongeldige order.");
+    if (!id && isCtrl(u)) throw new Fail(403, "forbidden", "Een controleur kan geen nieuwe order maken. Open een bestaande order via Alle orders.");
     let bestaand = null;
     if (id) {
       // Bestaande order: alleen de eigen order, en de verkoper blijft wie hem gemaakt heeft
@@ -318,7 +322,7 @@ const actions = {
 
   deleteLines: async ({ ids }, u) => {
     if (!Array.isArray(ids) || !ids.length || ids.length > 10 || !ids.every(isRec)) throw new Fail(400, "bad_request", "1 tot 10 regels per keer.");
-    if (!isAdmin(u)) {
+    if (!alleOrders(u)) {
       const lines = await list(T.reg, { filterByFormula: "OR(" + ids.map(x => `RECORD_ID()=${str(x)}`).join(",") + ")", "fields[]": ["fldmLe18tpTrsBqjU"] });
       for (const oid of new Set(lines.map(l => (l.cellValuesByFieldId.fldmLe18tpTrsBqjU || [])[0]))) await getOrder(u, oid);
     }
@@ -439,7 +443,7 @@ const actions = {
   },
 
   listOrders: async ({ all }, u) => {
-    const alles = all && isAdmin(u);
+    const alles = all && alleOrders(u);
     const filter = alles ? null : u.id ? `{Verkoper ID}=${str(u.id)}` : `{Verkoper ID}=""`;
     const records = await list(T.ord, {
       pageSize: 60, maxRecords: 60, "fields[]": ORD_READ,
@@ -460,7 +464,7 @@ const actions = {
     mustAdmin(u);
     naam = String(naam || "").trim().replace(/\s+/g, " ").slice(0, 60);
     if (!naam) throw new Fail(400, "bad_request", "Vul een naam in.");
-    rol = rol === "Beheerder" ? "Beheerder" : "Verkoper";
+    rol = ["Beheerder", "Controleur"].includes(rol) ? rol : "Verkoper";
     email = String(email || "").trim().slice(0, 120);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Fail(400, "bad_request", "Ongeldig e-mailadres.");
     tel = String(tel || "").trim().slice(0, 40);

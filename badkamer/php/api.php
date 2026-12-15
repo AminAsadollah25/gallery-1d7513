@@ -191,6 +191,9 @@ function whoIs($rawCode): ?array {
 }
 function wisUserCache(): void { staat(function ($s) { $s['users'] = []; return [$s, null]; }); }
 function isAdmin(?array $u): bool { return ($u['rol'] ?? '') === 'Beheerder'; }
+// Controleur (eindbezoek na het inmeten): ziet en wijzigt alle orders, maar maakt geen nieuwe
+function isCtrl(?array $u): bool { return ($u['rol'] ?? '') === 'Controleur'; }
+function alleOrders(?array $u): bool { return isAdmin($u) || isCtrl($u); }
 
 // ---------- Google Authenticator (TOTP, RFC 6238) ----------
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -225,7 +228,7 @@ function newPin(): string { return str_pad((string)random_int(0, 9999), 4, '0', 
 function mustAdmin(array $u): void { if (!isAdmin($u)) throw new Fail(403, 'forbidden', 'Alleen voor beheerders.'); }
 // Een verkoper mag alleen zijn eigen orders zien en wijzigen
 function mustOwn(array $u, ?array $fields): void {
-  if (isAdmin($u)) return;
+  if (alleOrders($u)) return;
   if (!$fields || ($fields[O['verkoperId']] ?? null) !== $u['id']) throw new Fail(403, 'forbidden', 'Deze order is van een andere verkoper.');
 }
 // Geschiedenis bij wijzigingen van getekende orders: oude waarden en oude PDF's bewaren, niets gaat verloren
@@ -368,6 +371,7 @@ $ACTIONS = [
     $f = pick($p['fields'] ?? null, ORD_WRITE);
     $id = $p['id'] ?? null;
     if ($id !== null && !isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige order.');
+    if (!$id && isCtrl($u)) throw new Fail(403, 'forbidden', 'Een controleur kan geen nieuwe order maken. Open een bestaande order via Alle orders.');
     $bestaand = null;
     if ($id) {
       // Bestaande order: alleen de eigen order, en de verkoper blijft wie hem gemaakt heeft
@@ -423,7 +427,7 @@ $ACTIONS = [
     $ids = $p['ids'] ?? null;
     if (!is_array($ids) || !$ids || count($ids) > 10 || count(array_filter($ids, 'isRec')) !== count($ids)) throw new Fail(400, 'bad_request', '1 tot 10 regels per keer.');
     $ids = array_values($ids);
-    if (!isAdmin($u)) {
+    if (!alleOrders($u)) {
       $lines = lijst(T['reg'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($x) => 'RECORD_ID()=' . str($x), $ids)) . ')', 'fields[]' => ['fldmLe18tpTrsBqjU']]);
       foreach (array_unique(array_map(fn($l) => cells($l)['fldmLe18tpTrsBqjU'][0] ?? null, $lines), SORT_REGULAR) as $oid) getOrder($u, $oid);
     }
@@ -536,7 +540,7 @@ $ACTIONS = [
 
   // Mijn orders: een verkoper krijgt alleen zijn eigen orders; een beheerder kan "alle" vragen
   'listOrders' => function ($p, $u) {
-    $alles = !empty($p['all']) && isAdmin($u);
+    $alles = !empty($p['all']) && alleOrders($u);
     $filter = $alles ? null : ($u['id'] ? '{Verkoper ID}=' . str($u['id']) : '{Verkoper ID}=""');
     $q = ['pageSize' => 60, 'maxRecords' => 60, 'fields[]' => ORD_READ, 'sort[0][field]' => 'Aangemaakt', 'sort[0][direction]' => 'desc'];
     if ($filter) $q['filterByFormula'] = $filter;
@@ -554,7 +558,7 @@ $ACTIONS = [
     $id = $p['id'] ?? null;
     $naam = mb_substr(preg_replace('/\s+/u', ' ', trim(jsString($p['naam'] ?? ''))), 0, 60);
     if ($naam === '') throw new Fail(400, 'bad_request', 'Vul een naam in.');
-    $rol = ($p['rol'] ?? '') === 'Beheerder' ? 'Beheerder' : 'Verkoper';
+    $rol = in_array($p['rol'] ?? '', ['Beheerder', 'Controleur'], true) ? $p['rol'] : 'Verkoper';
     $email = mb_substr(trim(jsString($p['email'] ?? '')), 0, 120);
     if ($email !== '' && !preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u', $email)) throw new Fail(400, 'bad_request', 'Ongeldig e-mailadres.');
     $tel = mb_substr(trim(jsString($p['tel'] ?? '')), 0, 40);

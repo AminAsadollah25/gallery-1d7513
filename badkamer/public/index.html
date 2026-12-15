@@ -1170,7 +1170,7 @@ async function submit(status){
   await saveLines();
   naarExact();
   if(result.bijl.length)bijlUpload(result);
-  busy=false;store.del(DRAFT);{const v=S.verkoper,pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl}S.page="done";render();window.scrollTo({top:0});
+  busy=false;store.del(DRAFT);{const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl}S.page="done";render();window.scrollTo({top:0});
 }
 async function saveLines(){
   while(result.pending.length){const chunk=result.pending.slice(0,10);
@@ -1217,7 +1217,7 @@ async function loadOrders(){
   if(!data.live){orders={state:"offline",items:[],err:null};render();return}
   orders={state:"loading",items:orders.items,err:null};render();
   try{
-    const p=await api("listOrders",{all:UI.ordersAll&&isAdmin()});
+    const p=await api("listOrders",{all:isCtrl()||UI.ordersAll&&isAdmin()});
     orders={state:"done",err:null,items:(p?.records||[]).map(r=>({id:r.id,nr:cell(r,ORD.ordernummer),naam:cell(r,ORD.klantnaam)||"",status:selName(cell(r,ORD.status))||"",totaal:cell(r,ORD.totaal)||0,datum:cell(r,ORD.orderdatum)||"",later:cell(r,ORD.nogTeKiezen)||"",verkoper:cell(r,ORD.verkoper)||"",plaats:cell(r,ORD.plaats)||"",json:cell(r,ORD.json)||"",sig:cell(r,ORD.sig)||"",lines:(cell(r,ORD.regels)||[]).map(x=>typeof x==="string"?x:x.id),exact:selName(cell(r,ORD.exact))||"",exactMelding:cell(r,ORD.exactMelding)||"",heeftPdf:!!(cell(r,ORD.pdfFile)||[]).length,klantmail:selName(cell(r,ORD.klantmail))||"",goedk:{status:selName(cell(r,ORD.gk))||"",marge:cell(r,ORD.gkMarge)??null,door:cell(r,ORD.gkDoor)||"",reactie:cell(r,ORD.gkReactie)||"",reden:cell(r,ORD.gkReden)||""}}))};
   }catch(e){orders={state:"error",items:[],err:errText(e)}}
   render();
@@ -1456,14 +1456,14 @@ const opt=(attrs,pressed,icon,t,d)=>`<button type="button" class="opt" ${attrs} 
 /* ================= page views ================= */
 function pStart(){
   const draft=resumePage&&hasDraft();
-  return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${S.verkoper?"Hoi "+esc(S.verkoper.split(" ")[0])+".":"Welkom."} <span>Klaar voor een nieuwe badkamer?</span></h1>
+  return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${mijnNaam()?"Hoi "+esc(mijnNaam().split(" ")[0])+".":"Welkom."} <span>${isCtrl()?"Klaar voor de eindcontrole?":"Klaar voor een nieuwe badkamer?"}</span></h1>
     <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard op dit apparaat.</p></div>
     ${draft?`<div class="resume"><b>Order in bewerking${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
     <div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>
-    <div class="me"><span class="av">${esc(initials(S.verkoper))}</span><div><b>${esc(S.verkoper||"…")}</b><span>${ME?.rol==="Beheerder"?"Beheerder":"Verkoper"} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
+    <div class="me"><span class="av">${esc(initials(mijnNaam()))}</span><div><b>${esc(mijnNaam()||"…")}</b><span>${rolNaam(ME?.rol)} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
     <div class="form">${inp("orderdatum","Orderdatum",{type:"date"})}</div>
     ${isAdmin()?`<button class="adm-card" data-act="beheer"><span class="ico">${ic("list")}</span><span><b>Beheer</b><small>Verkopers, codes, alle orders en het dashboard</small></span>${ic("right")}</button>`:""}
-    <div class="done-acts"><button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button><button class="btn" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} Mijn orders</button></div></div>`;
+    <div class="done-acts">${isCtrl()?`<p class="hint" style="flex-basis:100%;margin:0 0 4px">Als controleur open je een bestaande order en controleer en wijzig je alles met de klant. Verandert de prijs, dan geeft de klant opnieuw akkoord en tekent opnieuw. Nieuwe orders maak je niet.</p>`:`<button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button>`}<button class="btn${isCtrl()?" primary":""}" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} ${isCtrl()?"Alle orders":"Mijn orders"}</button></div></div>`;
 }
 function pKlant(){
   const k=S.klant;
@@ -1731,7 +1731,7 @@ function pDone(){const r=result,d=r.doc;return `<div class="page"><span class="b
     :r.exact?.state==="traag"?`<div class="note"><span><b>Exact doet er langer over.</b> De order is opgeslagen. Het nummer verschijnt straks in Mijn orders.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
     :`<div class="nr-wait"><span class="spin"></span>Order wordt aangemaakt in Exact…</div>`}
   <p class="lead">${esc(d.klant.naam)} · ${eur(d.tot.tot)} incl. btw${d.tot.aan?" · aanbetaling "+eur(d.tot.aan):""}</p></div>
-  <div class="done-acts"><button class="btn primary" data-act="pdf" ${r.status==="Getekend"&&!r.nr?"disabled":""}>${ic("file")} Koopovereenkomst (PDF)</button><button class="btn" data-act="dupklant">${ic("user")} Zelfde klant, nieuwe order</button><button class="btn" data-act="new">${ic("plus")} Nieuwe order</button><button class="btn ghost" data-act="orders">${ic("list")} Mijn orders</button></div>
+  <div class="done-acts"><button class="btn primary" data-act="pdf" ${r.status==="Getekend"&&!r.nr?"disabled":""}>${ic("file")} Koopovereenkomst (PDF)</button>${isCtrl()?"":`<button class="btn" data-act="dupklant">${ic("user")} Zelfde klant, nieuwe order</button><button class="btn" data-act="new">${ic("plus")} Nieuwe order</button>`}<button class="btn ghost" data-act="orders">${ic("list")} Mijn orders</button></div>
   ${pdfMsg?`<span class="hint">${esc(pdfMsg)}</span>`:""}
   ${r.pdf?.state==="bezig"?`<span class="hint">PDF wordt bij de order gezet…</span>`
     :r.pdf?.state==="ok"?`<span class="hint ok">${ic("check")} ${r.wijzig?"Nieuwe PDF staat bij de order":"PDF staat bij de order"}${r.pdf.mail?". De klant krijgt hem per e-mail.":r.doc.klant.email?".":". Geen e-mailadres, dus geen mail naar de klant."}</span>${r.wijzig&&!r.pdf.mail&&r.doc.klant.email?`<div><button class="btn sm" data-act="mailopnieuw">${ic("mail")} Gewijzigde koopovereenkomst mailen naar de klant</button></div>`:""}`
@@ -1745,11 +1745,11 @@ function pOrders(){
   if(orders.state==="offline")body=`<div class="empty"><b>Niet verbonden met Airtable</b><span class="hint">Mijn orders werkt zodra Airtable verbonden is.</span></div>`;
   else if(orders.state==="loading"&&!orders.items.length)body=`<div class="skeleton"></div><div class="skeleton"></div>`;
   else if(orders.state==="error")body=`<div class="note err"><span>${esc(orders.err)}</span><button class="btn sm" data-act="orders">Opnieuw</button></div>`;
-  else if(!items.length)body=`<div class="empty"><b>${orders.items.length?"Geen orders in dit filter":"Nog geen orders"}</b><span class="hint">${orders.items.length?"Kies een ander filter.":"Orders die je opslaat verschijnen hier."}</span><button class="btn primary sm" data-act="start">Order starten</button></div>`;
+  else if(!items.length)body=`<div class="empty"><b>${orders.items.length?"Geen orders in dit filter":"Nog geen orders"}</b><span class="hint">${orders.items.length?"Kies een ander filter.":"Orders die je opslaat verschijnen hier."}</span>${isCtrl()?"":`<button class="btn primary sm" data-act="start">Order starten</button>`}</div>`;
   else body=`<div class="olist">${items.map(o=>{const j=!!parseOrder(o);return `<div class="oc"><span class="onr">${o.nr?esc(o.nr):o.status==="Getekend"?`<span class="ex ${o.exact==="Fout"?"err":""}" title="${esc(o.exactMelding)}">${o.exact==="Fout"?"Exact: fout":"Wacht op Exact"}</span>`:"—"}</span><b>${esc(o.naam||"Zonder naam")}</b>
-    <span class="meta"><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${o.status==="Concept"&&o.goedk?.status?`<span class="gkchip ${o.goedk.status}">${o.goedk.status==="Aangevraagd"?"Wacht op goedkeuring":o.goedk.status}</span>`:""}<span class="num">${eur(o.totaal)}</span>${o.datum?`<span>${nlDate(o.datum)}</span>`:""}${UI.ordersAll&&o.verkoper?`<span>${esc(o.verkoper)}</span>`:""}${o.later?`<span class="later-chip">Kiest later: ${esc(o.later)}</span>`:""}</span>
+    <span class="meta"><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${o.status==="Concept"&&o.goedk?.status?`<span class="gkchip ${o.goedk.status}">${o.goedk.status==="Aangevraagd"?"Wacht op goedkeuring":o.goedk.status}</span>`:""}<span class="num">${eur(o.totaal)}</span>${o.datum?`<span>${nlDate(o.datum)}</span>`:""}${(UI.ordersAll||isCtrl())&&o.verkoper?`<span>${esc(o.verkoper)}</span>`:""}${o.later?`<span class="later-chip">Kiest later: ${esc(o.later)}</span>`:""}</span>
     <span class="acts">${j?(o.status==="Concept"?`<button class="btn sm dark" data-open="${o.id}">Verder</button>`:"")+(o.status==="Getekend"&&!o.nr?"":`<button class="btn sm" data-opdf="${o.id}">PDF</button>`)+(o.status==="Getekend"&&o.nr&&!o.heeftPdf?`<button class="btn sm dark" data-osend="${o.id}">PDF bij order + mail</button>`:""):`<span class="hint">Niet via formulier</span>`}</span></div>`}).join("")}</div>`;
-  return `<div class="page"><div class="ph-head"><div class="eyebrow">Overzicht</div><h1>Mijn orders. <span>Nieuwste eerst.</span></h1><p class="lead">${UI.ordersAll?"Alle badkamerorders":"Orders van "+esc(S.verkoper||"jou")}, nieuwste eerst.</p></div>
+  return `<div class="page"><div class="ph-head"><div class="eyebrow">Overzicht</div><h1>${isCtrl()?"Alle orders":"Mijn orders"}. <span>Nieuwste eerst.</span></h1><p class="lead">${UI.ordersAll||isCtrl()?"Alle badkamerorders":"Orders van "+esc(S.verkoper||"jou")}, nieuwste eerst.</p></div>
   <div class="ofilter">${["Alle","Concept","Getekend","Kiest later"].map(x=>`<button class="chip" data-ofilter="${x}" aria-pressed="${f===x}">${x}</button>`).join("")}${isAdmin()?`<button class="chip" data-act="oall" aria-pressed="${UI.ordersAll}" style="margin-left:auto">Alle verkopers</button>`:""}</div>
   ${pdfMsg?`<span class="hint">${esc(pdfMsg)}</span>`:""}${body}
   <div><button class="btn ghost" data-act="home">${ic("left")} Terug</button></div></div>`;
@@ -1896,7 +1896,7 @@ function renderVis(){
     body=`<span class="big-ok">${ic("check")}</span><div class="vhero"><h2>${result.nr?"Order "+esc(result.nr):"Order geplaatst"}. <span>${esc(d.klant.naam)}</span></h2>
       <ul><li>${ic("check")}${esc(d.pakket?.naam||d.deal||"Badkamer")}</li><li>${ic("check")}${eur(d.tot.tot)} incl. btw</li>${d.tot.aan?`<li>${ic("check")}Aanbetaling ${eur(d.tot.aan)}</li>`:""}</ul></div>`}
   else if(S.page==="orders"){const it=orders.items,c=it.filter(o=>o.status==="Concept").length,g=it.filter(o=>o.status==="Getekend"),som=g.reduce((a,o)=>a+(o.totaal||0),0);
-    body=`<div class="vhero"><h2>Mijn orders. <span>${esc(UI.ordersAll?"Alle verkopers.":(S.verkoper||""))}</span></h2>
+    body=`<div class="vhero"><h2>${isCtrl()?"Alle orders":"Mijn orders"}. <span>${esc(UI.ordersAll||isCtrl()?"Alle verkopers.":(S.verkoper||""))}</span></h2>
       <div class="vstat"><div><b class="num">${c}</b><span>concept</span></div><div><b class="num">${g.length}</b><span>getekend</span></div><div><b class="num">${eur(som)}</b><span>getekend</span></div></div></div>`}
   else body=`<div class="vhero"><h2>Complete badkamer. <span>Inclusief montage, tegels én sanitair.</span></h2>
       <ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>`;
@@ -2103,9 +2103,9 @@ document.addEventListener("click",e=>{
       if(!j)throw {code:"x",message:"Deze order heeft geen formulierdata."};await downloadPdf(j.doc,cell(rec,ORD.ordernummer),o.sig,selName(cell(rec,ORD.status)))}
     catch(e){ADM.msg={t:e.message||errText(e),err:true}}b.disabled=false;render()})();return}
   switch(d.act){
-    case "start":{const v=S.verkoper,dt=S.orderdatum,pl=S.plaats;if(resumePage&&hasDraft()||S.editId){S=blank();S.verkoper=v;S.orderdatum=dt;S.plaats=pl}resumePage=null;result=null;go("klant");break}
+    case "start":{if(isCtrl())break;const v=mijnNaam(),dt=S.orderdatum,pl=S.plaats;if(resumePage&&hasDraft()||S.editId){S=blank();S.verkoper=v;S.orderdatum=dt;S.plaats=pl}resumePage=null;result=null;go("klant");break}
     case "resume":{const p=resumePage;resumePage=null;go(p||"klant");break}
-    case "reset":{const v=S.verkoper;S=blank();S.verkoper=v;resumePage=null;save();render();break}
+    case "reset":{const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
     case "home":{if(inFlow()){S.seen[S.page]=true;resumePage=S.page}S.page="start";closeBon();save();render();window.scrollTo({top:0});break}
     case "orders":{if(inFlow()&&hasDraft())resumePage=S.page;S.page="orders";pdfMsg=null;closeBon();save();loadOrders();window.scrollTo({top:0});break}
     case "oall":UI.ordersAll=!UI.ordersAll;loadOrders();break;
@@ -2141,13 +2141,13 @@ document.addEventListener("click",e=>{
     case "gkvraag":vraagGoedkeuring();break;
     case "kovsluit":sluitKov();break;
     case "deeladd":deelToevoegen();break;
-    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});break}}S.akkoord=true;S.akkoordTot=totalsAll().tot;save();sluitKov();render();break;
+    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});break}}{const t=totalsAll().tot;if(S.sig&&S.akkoordTot!=null&&S.akkoordTot!==t){S.sig="";S.sigText=""}S.akkoord=true;S.akkoordTot=t}save();sluitKov();render();break;
     case "bijlretry":if(result)bijlUpload(result);break;
-    case "dupklant":{if(!result)break;const r=result;b.disabled=true;(async()=>{let rel=r.doc.klant.relatieId||null;
+    case "dupklant":{if(!result||isCtrl())break;const r=result;b.disabled=true;(async()=>{let rel=r.doc.klant.relatieId||null;
       try{if(!rel){const st=await api("orderStatus",{id:r.id});rel=st.relatie||null}}catch{}
-      const v=S.verkoper,pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;Object.assign(S.klant,{...r.doc.klant,relatieId:rel,budget:null});
+      const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;Object.assign(S.klant,{...r.doc.klant,relatieId:rel,budget:null});
       result=null;submitErr=null;pdfMsg=null;save();go("klant")})();break}
-    case "new":{BIJL=[];bijlBewaar();const v=S.verkoper,pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
+    case "new":{if(isCtrl())break;BIJL=[];bijlBewaar();const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
     case "retrylines":(async()=>{b.disabled=true;await saveLines();render();naarExact()})();break;
     case "exactretry":if(result){result.exact={state:"wacht",tries:0,upd:!!result.wijzig};render();pollExact()}break;
     case "pdfretry":if(result&&result.nr)pdfNaarAirtable(result,!result.wijzig);break;
@@ -2249,14 +2249,14 @@ function bVerkopers(){
   const e=ADM.edit,f=e||{naam:"",rol:"Verkoper",actief:true,email:"",tel:"",opslag:0};
   const form=(ADM.nieuw||e)?`<div class="cbox sform"><div class="ch-head"><b>${e?"Verkoper wijzigen":"Nieuwe verkoper"}</b><span>${e?"":"Er wordt meteen een persoonlijke code gemaakt."}</span></div>
     <div class="form">${sfInp("naam","Naam",f.naam,{req:1})}${sfInp("email","E-mail",f.email,{type:"email",opt:1})}${sfInp("tel","Telefoon",f.tel,{type:"tel",opt:1})}
-    <div class="fld"><span class="lb">Rol</span><div class="segc" data-sfseg="rol">${[["Verkoper","Verkoper"],["Beheerder","Beheerder"]].map(([v,t])=>`<button type="button" data-sfv="${v}" aria-pressed="${f.rol===v}">${t}</button>`).join("")}</div></div>
+    <div class="fld"><span class="lb">Rol</span><div class="segc" data-sfseg="rol">${[["Verkoper","Verkoper"],["Controleur","Controleur"],["Beheerder","Beheerder"]].map(([v,t])=>`<button type="button" data-sfv="${v}" aria-pressed="${f.rol===v}">${t}</button>`).join("")}</div></div>
     <div class="fld"><span class="lb">Prijzen die deze verkoper ziet</span><div class="segc" data-sfseg="opslag">${[...new Set([0,10,f.opslag||0])].sort((a,b)=>a-b).map(v=>`<button type="button" data-sfv="${v}" aria-pressed="${(f.opslag||0)===v}">${v?"+"+v+"%":"Normaal"}</button>`).join("")}</div><small class="hint">+10%: alle prijzen, het prijsvoorstel en de minimumprijs zijn 10% hoger. Die opslag is de commissie van de verkoper; de marge wordt erover berekend.</small></div>
     <label class="agree sm"><input type="checkbox" id="sf-pin" ${(e?f.pinNodig:f.rol!=="Beheerder")?"checked":""}><span><b>Marge-PIN nodig</b><small>Aan: de marge is alleen te zien na het invullen van een PIN (${PIN_MIN} minuten).</small></span></label>
     ${e?`<label class="agree sm"><input type="checkbox" id="sf-actief" ${f.actief?"checked":""}><span><b>Actief</b><small>Niet actief: de code werkt niet meer, de orders blijven bewaard.</small></span></label>`:""}</div>
     <div class="done-acts"><button class="btn primary" data-act="sfsave" ${ADM.busy?"disabled":""}>${ADM.busy?"Opslaan…":e?"Opslaan":"Toevoegen"}</button><button class="btn ghost" data-act="sfcancel">Annuleren</button></div></div>`:"";
   const rows=ADM.sellers.map(s=>{const n=ADM.orders.filter(o=>o.vid===s.id&&o.status==="Getekend").length;
     const wa=`https://wa.me/${telDigits(s.tel).replace(/^0/,"31")}?text=${encodeURIComponent(codeMsg(s))}`,ml=`mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent("Je code voor het verkoopformulier")}&body=${encodeURIComponent(codeMsg(s))}`;
-    return `<div class="sc ${s.actief?"":"off"}"><div class="sc-top"><span class="av">${esc(initials(s.naam))}</span><div class="sc-n"><b>${esc(s.naam)}</b><span>${s.rol==="Beheerder"?'<span class="rolb">Beheerder</span> ':""}${s.actief?"":'<span class="offb">Niet actief</span> '}${s.opslag?`<span class="rolb">Prijzen +${s.opslag}%</span> `:""}${n} getekende order${n===1?"":"s"}${s.login?" · laatst ingelogd "+nlDateTime(s.login):" · nog niet ingelogd"}</span></div>
+    return `<div class="sc ${s.actief?"":"off"}"><div class="sc-top"><span class="av">${esc(initials(s.naam))}</span><div class="sc-n"><b>${esc(s.naam)}</b><span>${s.rol==="Beheerder"||s.rol==="Controleur"?`<span class="rolb">${s.rol}</span> `:""}${s.actief?"":'<span class="offb">Niet actief</span> '}${s.opslag?`<span class="rolb">Prijzen +${s.opslag}%</span> `:""}${n} getekende order${n===1?"":"s"}${s.login?" · laatst ingelogd "+nlDateTime(s.login):" · nog niet ingelogd"}</span></div>
       <div class="sc-acts"><button class="btn sm" data-sedit="${s.id}">Wijzigen</button></div></div>
       <div class="codeline"><span class="lb">Code</span><code class="code">${esc(s.code||"—")}</code>
         <button class="btn sm" data-scopy="${s.id}">${ic("file")} Kopiëren</button>
@@ -2310,6 +2310,9 @@ async function start(){
   if(S.page==="beheer")isAdmin()?loadBeheer():(S.page="start",render());
 }
 const isAdmin=()=>ME?.rol==="Beheerder";
+// Controleur: eindbezoek na het inmeten. Ziet en wijzigt alle orders, maakt geen nieuwe.
+const mijnNaam=()=>ME?.naam||S.verkoper;
+const isCtrl=()=>ME?.rol==="Controleur",alleOrd=()=>isAdmin()||isCtrl(),rolNaam=x=>x==="Beheerder"||x==="Controleur"?x:"Verkoper";
 // De naam van de verkoper komt van de code en is niet te wijzigen
 function setMe(me){ME=me||null;if(!ME)return;
   const vorige=store.get(ME_KEY);
