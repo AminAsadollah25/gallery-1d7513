@@ -47,7 +47,7 @@ jobs:
           printf 'machine %s login %s password %s\n' "$FTP_HOST" "$FTP_USER" "$FTP_PASSWORD" > "$RUNNER_TEMP/netrc"
           chmod 600 "$RUNNER_TEMP/netrc"
           up() { # lokaal bestand, naam op de server; eerst als .new, dan hernoemen (geen halve bestanden live)
-            curl --fail --silent --show-error --ssl-reqd --netrc-file "$RUNNER_TEMP/netrc" \
+            curl --fail --silent --show-error --ssl-reqd --connect-timeout 30 --retry 4 --retry-delay 30 --retry-all-errors --netrc-file "$RUNNER_TEMP/netrc" \
               --retry 3 --retry-delay 5 \
               -T "$1" "ftp://$FTP_HOST/$2.new" \
               -Q "-RNFR $2.new" -Q "-RNTO $2"
