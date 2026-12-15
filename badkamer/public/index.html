@@ -666,7 +666,9 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .calc{display:flex;align-items:center;gap:8px}.calc .fl{flex:1;min-width:0}.calc .x{flex:none;color:var(--label3);font-size:17px}.calc .btn{flex:none;height:56px;border-radius:12px;padding:0 14px;font-size:15px}.calc{gap:6px}
 @media (max-width:560px){.calc{flex-wrap:wrap}.calc .fl{flex:1 1 calc(50% - 20px)}.calc .btn{flex:1 1 100%}}
 .hint.warn{color:var(--orange)}.li.off{opacity:.55}.opt.vl .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
-.tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ov-som{font-size:14px;color:var(--label2)}.si.ov .noot{padding-left:18px}.si-del{border:0;background:none;color:var(--label3);width:26px;height:26px;display:inline-grid;place-items:center;margin-left:4px;border-radius:50%}.si-del:hover{background:var(--bg3);color:var(--red)}.si-del svg.i{width:14px;height:14px}
+.tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rm-kop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}.rm-kop .lb{margin:0}.rm-kop .rm-naam{flex:1 1 200px;max-width:340px;font-size:19px;font-weight:600}
+.rm-plus{align-items:center;margin-top:18px}.rm-plus .hint{margin:0}.ov-som{font-size:14px;color:var(--label2)}.si.ov .noot{padding-left:18px}.si-del{border:0;background:none;color:var(--label3);width:26px;height:26px;display:inline-grid;place-items:center;margin-left:4px;border-radius:50%}.si-del:hover{background:var(--bg3);color:var(--red)}.si-del svg.i{width:14px;height:14px}
 .unit{font-size:13px;color:var(--label2);margin-left:6px}.m2c{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin-top:8px}.m2f{display:grid;gap:4px}.m2f .lb{font-size:12px;color:var(--label2)}.in.m2in{width:120px;height:40px}.m2-res{font-size:13px;color:var(--label2);padding-bottom:10px}.m2-kort{color:var(--red);font-weight:600}.si-prijs{display:block;font-size:13px;color:var(--label2);margin-top:6px}.si-prijs.geen{color:var(--orange)}
 .pclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:-2px}.pclist.multi{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pclist:empty{display:none}
 .pcitem{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;min-width:0;padding:0 10px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);font-size:15px;line-height:1;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
@@ -778,7 +780,7 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",plafond:"",opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",plafond:"",opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
 let resumePage=null;
@@ -895,7 +897,7 @@ function totals(ov){const md=dealCfg().model,ups=upgLines().reduce((a,l)=>a+l.su
 /* ================= Meerdere delen in één order =================
    Het deel dat open staat zit in S zelf (deal, opties, sanitair...), de andere delen in S.secties.
    Klant, adres, planning, betaling en ondertekening gelden voor de hele order. */
-const SECTIE_VELDEN=["deal","toilet","bad","upg","san","vloer","tegelsExtra","overig","plafond"];
+const SECTIE_VELDEN=["deal","toilet","bad","upg","san","vloer","tegelsExtra","overig","plafond","ruimtes","ruimteHoofd"];
 const kloon=v=>v==null?v:JSON.parse(JSON.stringify(v));
 function sectieSnap(){const o={};SECTIE_VELDEN.forEach(k=>o[k]=kloon(S[k]));o.budget=S.klant.budget??null;o.korting=S.pay.korting??null;return o}
 function sectieLaad(o){const b=blank();SECTIE_VELDEN.forEach(k=>S[k]=kloon(o[k]??b[k]));S.klant.budget=o.budget??null;S.pay.korting=o.korting??null}
@@ -912,7 +914,7 @@ function totalsAll(){if(!meerdereDelen())return totals();
   return {...per[actiefIdx()],pp:som("pp"),ups:som("ups"),k:som("k"),tot,m,delen:per.map(t=>t.tot)}}
 function wisselDeel(i,page){const L=alleSecties();if(!L[i])return;const o=L[i];S.secties=L.filter((_,j)=>j!==i);S.actief=i;sectieLaad(o);save();go(page||"deal")}
 function deelToevoegen(){const L=alleSecties();S.secties=L;S.actief=L.length;
-  sectieLaad({deal:"",toilet:false,bad:false,upg:{},san:{},vloer:blank().vloer,tegelsExtra:[],overig:[],plafond:"",budget:null,korting:null});
+  sectieLaad({deal:"",toilet:false,bad:false,upg:{},san:{},vloer:blank().vloer,tegelsExtra:[],overig:[],plafond:"",ruimtes:[],ruimteHoofd:"",budget:null,korting:null});
   ["deal","pakket","opties","sanitair","tegels"].forEach(id=>delete S.seen[id]);save();go("deal")}
 function deelVerwijderen(i){const L=alleSecties();if(L.length<2||!L[i])return;
   if(!confirm(`Deel ${i+1} (${L[i].deal||"zonder deal"}) uit deze order verwijderen?`))return;
@@ -920,8 +922,15 @@ function deelVerwijderen(i){const L=alleSecties();if(L.length<2||!L[i])return;
   S.secties=L.filter((_,j)=>j!==a);S.actief=a;sectieLaad(L[a]);save();render()}
 const deelNaam=(o,i)=>`Deel ${i+1} · ${o.deal||"nog geen deal"}`;
 const sanGroups=()=>{const m=dealCfg().model;return Object.entries(SAN).filter(([k,g])=>{
-  if(k==="tegels")return true;if(k==="toiletRen")return m==="toilet";if(m==="toilet"||m==="vloer")return false;if(m==="materiaal")return true;return !g.when||g.when(S)})};
-function sanStats(keys){let n=0,done=0,later=[];sanGroups().filter(([k])=>!keys||keys.includes(k)).forEach(([,g])=>g.items.forEach(([key,l])=>{n++;const m=S.san[key]?.mode;if(m)done++;if(m==="later")later.push(l)}));return {n,done,later}}
+  if(k==="tegels")return true;if(k==="toiletRen")return m==="toilet";if(m==="toilet"||m==="vloer")return false;if(m==="materiaal")return true;return !g.when||g.when(S)}).flatMap(e=>e[0]==="tegels"?[e,...ruimteGroepen()]:[e])};
+/* Tegels per ruimte: de eerste ruimte is de gewone groep "tegels", extra ruimtes (S.ruimtes) zijn eigen groepen "tegels@id" met een naam.
+   Hun rijen staan in S.tegelsExtra met groep "tegels@id", zodat prijs, controle en koopovereenkomst ze vanzelf meenemen. */
+const isRuimte=k=>String(k).startsWith("tegels@");
+const ruimteGroepen=()=>(S.ruimtes||[]).map(rm=>{const gk="tegels@"+rm.id;return [gk,{title:String(rm.naam||"").trim()||"Ruimte",type:"Tegels",ruimte:rm,base:SAN.tegels.base,
+  get items(){const o=SAN.tegels.base.map(b=>b[0]);return (S.tegelsExtra||[]).filter(x=>x.groep===gk).map((x,i)=>[x,i]).sort((a,b)=>o.indexOf(a[0].type)-o.indexOf(b[0].type)||a[1]-b[1]).map(([x])=>[x.key,x.label,"voeg"])}}]});
+const hoofdRuimte=()=>String(S.ruimteHoofd||"").trim()||(dealCfg().model==="toilet"?"Toilet":dealCfg().model==="badkamer"?"Badkamer":"Ruimte 1");
+const inKeys=(keys,k)=>keys.includes(k)||isRuimte(k)&&keys.includes("tegels");
+function sanStats(keys){let n=0,done=0,later=[];sanGroups().filter(([k])=>!keys||inKeys(keys,k)).forEach(([,g])=>g.items.forEach(([key,l])=>{n++;const m=S.san[key]?.mode;if(m)done++;if(m==="later")later.push(l)}));return {n,done,later}}
 const pkgChosen=()=>dealCfg().model==="badkamer"?!!(S.deal||S.toilet||S.bad):dealCfg().model!=="materiaal";
 
 /* ================= pages ================= */
@@ -944,14 +953,14 @@ const curPage=()=>pages().find(p=>p.id===S.page);
 const inFlow=()=>curIdx()>=0;
 /* Sanitair en tegels: elk onderdeel moet een keuze hebben, met de gegevens die bij die keuze horen */
 function sanMissing(keys){const m=[];
-  sanGroups().filter(([k])=>keys.includes(k)).forEach(([,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key]||{};
+  sanGroups().filter(([k])=>inKeys(keys,k)).forEach(([gk,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key]||{};if(g.ruimte)label=g.title+" · "+label;else if(gk==="tegels"&&(S.ruimtes||[]).length)label=hoofdRuimte()+" · "+label;
     if(!s.mode){m.push(["san."+key,label+": een keuze (gekozen, kiest later of niet nodig)"]);return}
     if(s.mode==="weet"){if(!String(s.code||"").trim())m.push(["san."+key,label+": artikel"]);
       if(extra==="voeg"&&!String(s.voeg||"").trim())m.push(["san."+key,label+": voegkleur"]);
       if(extra==="haaks"&&!s.haaks)m.push(["san."+key,label+": haaks links of rechts"])}
     if(s.mode==="later"){if(data.lev.length&&!levOf(s.lev))m.push(["san."+key,label+": leverancier"]);
       if(g.type==="Tegels"&&!s.formaat)m.push(["san."+key,label+": formaat"])}}));
-  sanGroups().filter(([k])=>keys.includes(k)).forEach(([gk])=>ovVan(gk).forEach(o=>{if(!ovNaam(o))m.push(["san.ov-"+o.id,"Overig: omschrijving"]);
+  sanGroups().filter(([k])=>inKeys(keys,k)).forEach(([gk])=>ovVan(gk).forEach(o=>{if(!ovNaam(o))m.push(["san.ov-"+o.id,"Overig: omschrijving"]);
     if(dealCfg().model==="materiaal"&&!(o.prijs>0))m.push(["san.ov-"+o.id,"Overig: prijs"])}));
   return m}
 function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,path);return v==null||String(v).trim()===""});
@@ -1019,7 +1028,8 @@ function missingDeel(status){
 /* ================= document model (voor Airtable en PDF) ================= */
 function docModel(){
   const t=totals(),k=S.klant;
-  const san=[];sanGroups().forEach(([,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key];if(!s||!s.mode||s.mode==="nvt")return;
+  const san=[],rmn=(S.ruimtes||[]).length;sanGroups().forEach(([gk,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key];if(!s||!s.mode||s.mode==="nvt")return;
+    if(g.ruimte)label=g.title+" · "+label;else if(gk==="tegels"&&rmn)label=hoofdRuimte()+" · "+label;
     san.push({type:g.type,label,prijs:dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs||null):null,code:s.mode==="weet"?(s.code||"").trim():"",naam:s.mode==="weet"?(s.naam||""):"",aantal:s.mode==="weet"?(s.aantal||1):null,later:s.mode==="later",
       opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",s.mode==="weet"&&dealCfg().pak&&g.type==="Tegels"&&s.m2pak>0?`${s.aantal||1} pak × ${m2Fmt(s.m2pak)} m² = ${m2Fmt((s.aantal||1)*s.m2pak)} m²`+(s.m2nodig>0?` (nodig ${m2Fmt(s.m2nodig)} m²)`:""):"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
       ...(s.mode==="later"&&levOf(s.lev)?{lev:levOf(s.lev).naam,schatting:data.ond[tegelType(key)]?Math.round(data.ond[tegelType(key)]*(1+levOf(s.lev).pct)):null}:{})})}));
@@ -1610,7 +1620,7 @@ function prodInfo(s){const i=s.info;if(!i)return "";const per=eenheidNl(i.per);c
   return `<div class="prod-info"><dl>${r.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}${s.prijs?`<dt class="intern">Verkoopprijs</dt><dd class="intern num">${eurC(s.prijs)}${per?" per "+esc(per):""}</dd>`:""}</dl>${i.extra?`<p>${esc(i.extra)}</p>`:""}${i.opm?`<p class="intern">${esc(i.opm)}</p>`:""}</div>`}
 function renderSug(key){const el=$("#sug-"+key);if(el)el.innerHTML=sugHtml(key)}
 function pSan(keys){
-  const groups=sanGroups().filter(([k])=>keys.includes(k)),st=sanStats(keys);
+  const groups=sanGroups().filter(([k])=>inKeys(keys,k)),st=sanStats(keys),metRuimtes=keys.includes("tegels")&&(S.ruimtes||[]).length>0;
   const mis=warnFor===curPage()?.id?sanMissing(keys):[],misBy=k=>mis.filter(m=>m[0]==="san."+k).map(m=>m[1].replace(/^[^:]*:\s*/,""));
   const item=([key,label,extra],type)=>{const s=S.san[key]||{};const hasCat=data.live;
     const isExtra=String(key).includes("_"),geenLater=dealCfg().pak&&type==="Tegels",prijsInfo=dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs>0?`<span class="si-prijs num">${eurC(s.prijs)} per ${type==="Tegels"?"pak":"stuk"} · ${eur((s.aantal||1)*s.prijs)}</span>`:`<span class="si-prijs geen">${s.code?"Geen prijs in Exact voor dit artikel":"Kies een artikel uit Exact"}</span>`):"";
@@ -1628,10 +1638,12 @@ function pSan(keys){
       ${(s.mode==="weet"||s.mode==="later")&&ACCENT_NOOT.includes(tegelType(key))?`<p class="noot">${ic("check")} Met uitzondering van accenttegels.</p>`:""}${fout.length?`<span class="err">Nog nodig: ${esc(fout.join(", "))}</span>`:""}</div>`};
   const hidden=keys.includes("bad")&&dealCfg().model==="badkamer"?[!S.bad&&"bad",!(S.toilet||S.deal==="Toilet renovatie")&&"toilet"].filter(Boolean):[];
   return `<div class="count"><span><b>${st.done}</b> van ${st.n} ingevuld</span>${st.later.length?`<span><b>${st.later.length}</b> kiest later</span>`:""}</div>`+
-    groups.map(([gk,g])=>`<div class="block">${groups.length>1?`<span class="block-t">${g.title}</span>`:""}<div class="list">${g.items.map(it=>item(it,g.type)).join("")}${ovVan(gk).map(o=>ovRow(o,misBy("ov-"+o.id))).join("")}</div>
-      ${addBar(gk,g.base)}</div>`).join("")+
+    groups.map(([gk,g])=>`<div class="block">${g.ruimte?ruimteKop(g.ruimte):gk==="tegels"&&metRuimtes?ruimteKop(null):groups.length>1?`<span class="block-t">${g.title}</span>`:""}<div class="list">${g.items.map(it=>item(it,g.type)).join("")}${ovVan(gk).map(o=>ovRow(o,misBy("ov-"+o.id))).join("")}</div>
+      ${addBar(gk,g.base)}</div>`).join("")+(keys.includes("tegels")?`<div class="tplus rm-plus"><button type="button" class="btn sm" data-rmplus="1">${ic("plus")} Ruimte toevoegen</button><span class="hint">Bijv. toilet, gang of keuken: elke ruimte krijgt eigen tegels.</span></div>`:"")+
     (hidden.length?`<p class="hint">${hidden.map(h=>h==="bad"?"Bad":"Toilet").join(" en ")} staat uit bij het pakket, daarom staan die onderdelen hier niet.</p>`:"");
 }
+function ruimteKop(rm){const i=rm?(S.ruimtes||[]).indexOf(rm):-1;
+  return `<div class="rm-kop"><label class="lb" for="rm-${rm?rm.id:"hoofd"}">Ruimte</label><input class="in rm-naam" id="rm-${rm?rm.id:"hoofd"}" type="text" data-bind="${rm?`ruimtes.${i}.naam`:"ruimteHoofd"}" value="${esc(rm?rm.naam||"":S.ruimteHoofd||"")}" placeholder="${rm?"Naam, bijv. Toilet":esc(hoofdRuimte())}" autocomplete="off">${rm?`<button type="button" class="btn sm ghost" data-rmmin="${rm.id}">${ic("x")} Ruimte weg</button>`:""}</div>`}
 // Knop "Onderdeel toevoegen": nog een van een bestaand onderdeel, of Overig (staat niet in de lijst)
 function addBar(gk,base){const open=UI.addOpen===gk;
   return `<div class="tplus">${open?`${(base||[]).map(([k,l])=>`<button type="button" class="btn sm" data-sanplus="${k}" data-groep="${gk}">${ic("plus")} ${esc(l)}</button>`).join("")}<button type="button" class="btn sm" data-ovplus="${gk}">${ic("plus")} Overig</button><button type="button" class="btn sm ghost" data-addopen="${gk}">Sluiten</button>`
@@ -2065,8 +2077,14 @@ document.addEventListener("click",e=>{
   if(d.tegelplus){const t=d.tegelplus,lab={vloertegel:"Vloertegel",wandtegel:"Wandtegel",accenttegel:"Accenttegel"}[t],n=(S.tegelsExtra||[]).filter(x=>x.type===t).length+2;
     (S.tegelsExtra=S.tegelsExtra||[]).push({key:t+"_"+Date.now().toString(36),type:t,label:lab+" "+n});save();render();return}
   if(d.addopen){UI.addOpen=UI.addOpen===d.addopen?null:d.addopen;render();return}
-  if(d.sanplus){const t=d.sanplus,g=d.groep,base=(SAN[g]?.base||[]).find(x=>x[0]===t);if(!base)return;
-    const n=(S.tegelsExtra||[]).filter(x=>x.type===t&&(x.groep||"tegels")===g).length+2,key=t+"_"+Date.now().toString(36);
+  if(d.rmplus){const id=Date.now().toString(36),gk="tegels@"+id;(S.ruimtes=S.ruimtes||[]).push({id,naam:"Ruimte "+(S.ruimtes.length+2)});
+    SAN.tegels.base.forEach(([t,l])=>(S.tegelsExtra=S.tegelsExtra||[]).push({key:t+"_"+id+"r",type:t,label:l,groep:gk}));save();render();
+    setTimeout(()=>{const el=$("#rm-"+id);el?.scrollIntoView({block:"center",behavior:"smooth"});el?.select()},50);return}
+  if(d.rmmin){const gk="tegels@"+d.rmmin,rm=(S.ruimtes||[]).find(x=>x.id===d.rmmin);if(!rm||!confirm(`${String(rm.naam||"").trim()||"Deze ruimte"} met alle tegels verwijderen?`))return;
+    (S.tegelsExtra||[]).filter(x=>x.groep===gk).forEach(x=>delete S.san[x.key]);S.tegelsExtra=(S.tegelsExtra||[]).filter(x=>x.groep!==gk);
+    S.overig=(S.overig||[]).filter(o=>o.groep!==gk);S.ruimtes=S.ruimtes.filter(x=>x.id!==d.rmmin);save();render();return}
+  if(d.sanplus){const t=d.sanplus,g=d.groep,base=((isRuimte(g)?SAN.tegels:SAN[g])?.base||[]).find(x=>x[0]===t);if(!base)return;
+    const n=(S.tegelsExtra||[]).filter(x=>x.type===t&&(x.groep||"tegels")===g).length+(isRuimte(g)?1:2),key=t+"_"+Date.now().toString(36);
     (S.tegelsExtra=S.tegelsExtra||[]).push({key,type:t,label:base[1]+" "+n,groep:g});UI.addOpen=null;save();render();
     setTimeout(()=>$(`[data-san="${key}"]`)?.closest(".si")?.scrollIntoView({block:"center",behavior:"smooth"}),50);return}
   if(d.ovplus){const id=Date.now().toString(36);(S.overig=S.overig||[]).push({id,groep:d.ovplus,naam:"",aantal:1,prijs:null});UI.addOpen=null;save();render();
