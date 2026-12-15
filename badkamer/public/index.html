@@ -738,6 +738,9 @@ function ovLines(){const md=dealCfg().model;return (S.overig||[]).filter(o=>ovNa
 const tegelType=key=>String(key).split("_")[0];
 /* Tegels per pak: m² van de klant -> aantal pakken (altijd naar boven afgerond) */
 const m2Fmt=n=>String(Math.round((n||0)*100)/100).replace(".",",");
+// m² per pak uit de Exact-tekst halen ("Inhoud: 1,44m2", "Pakinhoud: 0,96m²", "1,12 m2 (p/ds)", "1,17 m2 per pak")
+function m2UitTekst(t){t=String(t||"");const m=t.match(/inhoud\s*:?\s*(\d+(?:[.,]\d+)?)\s*m(?:2|²)/i)||t.match(/(\d+(?:[.,]\d+)?)\s*m(?:2|²)\s*(?:per\s*pak|\(?\s*p\s*\/\s*ds)/i);
+  const n=m?parseFloat(m[1].replace(",",".")):0;return n>0.1&&n<10?n:null}
 const m2Num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return n>0?n:null};
 function m2Pakken(s){if(s.m2nodig>0&&s.m2pak>0)s.aantal=Math.max(1,Math.ceil(s.m2nodig/s.m2pak-1e-9))}
 function m2Res(s){if(!(s.m2pak>0))return s.m2nodig>0?"Vul m² per pak in (staat op de verpakking).":"";const n=s.aantal||1,tot=n*s.m2pak;
@@ -1587,7 +1590,7 @@ function runProdSearch(key,q,type){
       if(pseq[key]!==seq)return;
       const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),groep:cell(r,ART.groep),
         prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
-        m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):null,zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
+        m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):m2UitTekst(cell(r,ART.opm)+"\n"+cell(r,ART.extra)),zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
       items.sort((x,y)=>(y.groep===type)-(x.groep===type));
       psearch[key]={state:"done",items,toon:8};
     }catch(err){if(pseq[key]!==seq)return;psearch[key]={state:"error",items:[],err:errText(err)}}
