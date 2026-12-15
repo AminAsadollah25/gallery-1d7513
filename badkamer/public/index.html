@@ -667,7 +667,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 @media (max-width:560px){.calc{flex-wrap:wrap}.calc .fl{flex:1 1 calc(50% - 20px)}.calc .btn{flex:1 1 100%}}
 .hint.warn{color:var(--orange)}.li.off{opacity:.55}.opt.vl .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
 .tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ov-som{font-size:14px;color:var(--label2)}.si.ov .noot{padding-left:18px}.si-del{border:0;background:none;color:var(--label3);width:26px;height:26px;display:inline-grid;place-items:center;margin-left:4px;border-radius:50%}.si-del:hover{background:var(--bg3);color:var(--red)}.si-del svg.i{width:14px;height:14px}
-.unit{font-size:13px;color:var(--label2);margin-left:6px}.si-prijs{display:block;font-size:13px;color:var(--label2);margin-top:6px}.si-prijs.geen{color:var(--orange)}
+.unit{font-size:13px;color:var(--label2);margin-left:6px}.m2c{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin-top:8px}.m2f{display:grid;gap:4px}.m2f .lb{font-size:12px;color:var(--label2)}.in.m2in{width:120px;height:40px}.m2-res{font-size:13px;color:var(--label2);padding-bottom:10px}.m2-kort{color:var(--red);font-weight:600}.si-prijs{display:block;font-size:13px;color:var(--label2);margin-top:6px}.si-prijs.geen{color:var(--orange)}
 .pclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:-2px}.pclist.multi{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pclist:empty{display:none}
 .pcitem{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;min-width:0;padding:0 10px;border-radius:12px;border:1px solid var(--sep);background:var(--bg);font-size:15px;line-height:1;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
 .pcitem:hover{border-color:var(--accent);background:var(--accent-soft)}.pcitem b{font-weight:600}.pcitem span{font-size:12px;color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pclist .hint{grid-column:1/-1}
@@ -703,7 +703,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 /* ================= Airtable: Exact Sync - TESTOMGEVING (99) ================= */
 const BASE="apprg09P0WXuq0rzl";
 const T={rel:"tblxZx3pO1pt37SZG",pak:"tblHEO5vWtnSA4kVr",upg:"tblElNRfyMPz3KzmX",ord:"tbl0vRCH72NdNOW2M",reg:"tblaFJnyCVwAJx4UT",prod:"tbl4REBYVUVHN9sSP",art:"tblflzdxZAO4aCgVu"};
-const ART={zoek:"fldNms45idhAUF0Io",extra:"fld5fXIftmkG98ewX",opm:"fldQjiD72IDUhxHO6",barcode:"fldhTaQuBGOBGlgb5",eenheid:"fldNnCssSRAIMsf2s",prijs:"fld2sKAFzfXXjvQZw",kost:"fldn9o5SSIjqjCQod",per:"fldwGNsfp08cwG49X",code:"fldrHdHMKvcA6PX4I",oms:"fldonc2CQ6CNu6UHI",groep:"fldf6c1D4Ebqx4zdY",weg:"fld66bhS7SRJYI39U"};
+const ART={m2pak:"fldO0wZTFrXeiw5ua",zoek:"fldNms45idhAUF0Io",extra:"fld5fXIftmkG98ewX",opm:"fldQjiD72IDUhxHO6",barcode:"fldhTaQuBGOBGlgb5",eenheid:"fldNnCssSRAIMsf2s",prijs:"fld2sKAFzfXXjvQZw",kost:"fldn9o5SSIjqjCQod",per:"fldwGNsfp08cwG49X",code:"fldrHdHMKvcA6PX4I",oms:"fldonc2CQ6CNu6UHI",groep:"fldf6c1D4Ebqx4zdY",weg:"fld66bhS7SRJYI39U"};
 const REL={naam:"fldcuASIPQCUQei30",code:"fldhPuYjCpknPiYF5",adres:"fldT8we6MEL43xbWY",postcode:"fldC0989e2hSnyG0q",plaats:"fldBbEI9mqzDExPbZ",email:"fld0V1vNSde0OdAxr",tel:"fldsWFkhGBxRSpofv"};
 const PAK={deal:"fldnG4eQgqAsOJagG",exact:"fldetoKVHYvjNznUh",margeSch:"fldHlGFEo1nqxCtEe",titel:"fldnXAJnpqT1O64uW",naam:"fldKI0TAQwQv4v6tK",code:"fld9XRHFtLPfh1m3Z",oms:"fldjykmKI8oa8Npq6",prijs:"fldKNIzZpisWllX38",extras:"fldDQa6SKW3D2F50k",actief:"fldS6b5ve0WtMXNEs"};
 const UPG={deals:"fldRaFahswCddshXf",exact:"fldAAC4Ezm2nJ0l63",eenheid:"fldcq0UCLYpTog1fr",naam:"fldmupd1lBOG6Qsej",cat:"fldFDFgr1hAjBCFuj",prijs:"fldUiwjN9eW7eJTTP",perStuk:"fldbaFO0qFczWU9Vl",volg:"fldFyCNPwExbJG5qy",actief:"fldIsPzOIRrO5sBoC"};
@@ -736,6 +736,12 @@ const ovNaam=o=>String(o.naam||"").trim();
 function ovLines(){const md=dealCfg().model;return (S.overig||[]).filter(o=>ovNaam(o)&&ovActief(o.groep)&&(o.groep==="opties"||(md!=="materiaal"&&o.prijs>0)))
   .map(o=>{const q=Math.max(1,o.aantal||1),pr=Math.max(0,Number(o.prijs)||0);return {u:{id:"ov-"+o.id,naam:ovNaam(o),cat:"Extra",prijs:pr,overig:true},qty:q,sum:r2(q*pr)}})}
 const tegelType=key=>String(key).split("_")[0];
+/* Tegels per pak: m² van de klant -> aantal pakken (altijd naar boven afgerond) */
+const m2Fmt=n=>String(Math.round((n||0)*100)/100).replace(".",",");
+const m2Num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return n>0?n:null};
+function m2Pakken(s){if(s.m2nodig>0&&s.m2pak>0)s.aantal=Math.max(1,Math.ceil(s.m2nodig/s.m2pak-1e-9))}
+function m2Res(s){if(!(s.m2pak>0))return s.m2nodig>0?"Vul m² per pak in (staat op de verpakking).":"";const n=s.aantal||1,tot=n*s.m2pak;
+  return `${n} pak = ${m2Fmt(tot)} m²`+(s.m2nodig>0?(tot+1e-9<s.m2nodig?` · <b class="m2-kort">${m2Fmt(s.m2nodig-tot)} m² te weinig</b>`:` · nodig ${m2Fmt(s.m2nodig)} m²`):"")}
 const FORMATEN=["60 x 60","80 x 80","60 x 120","100 x 100","Mix"];
 const ACCENT_NOOT=["vloertegel","wandtegel"];
 const MEDIA=["Google","Instagram","Facebook","TikTok","Showroom","Doorverwezen","Anders"];
@@ -1012,7 +1018,7 @@ function docModel(){
   const t=totals(),k=S.klant;
   const san=[];sanGroups().forEach(([,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key];if(!s||!s.mode||s.mode==="nvt")return;
     san.push({type:g.type,label,prijs:dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs||null):null,code:s.mode==="weet"?(s.code||"").trim():"",naam:s.mode==="weet"?(s.naam||""):"",aantal:s.mode==="weet"?(s.aantal||1):null,later:s.mode==="later",
-      opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
+      opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",s.mode==="weet"&&dealCfg().pak&&g.type==="Tegels"&&s.m2pak>0?`${s.aantal||1} pak × ${m2Fmt(s.m2pak)} m² = ${m2Fmt((s.aantal||1)*s.m2pak)} m²`+(s.m2nodig>0?` (nodig ${m2Fmt(s.m2nodig)} m²)`:""):"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
       ...(s.mode==="later"&&levOf(s.lev)?{lev:levOf(s.lev).naam,schatting:data.ond[tegelType(key)]?Math.round(data.ond[tegelType(key)]*(1+levOf(s.lev).pct)):null}:{})})}));
   // Overig zonder prijs (of bij losse afname): in de lijst met onderdelen
   sanGroups().forEach(([gk,g])=>ovVan(gk).filter(o=>ovNaam(o)&&(dealCfg().model==="materiaal"||!(o.prijs>0))).forEach(o=>san.push({type:g.type,label:ovNaam(o),prijs:dealCfg().model==="materiaal"?(o.prijs||null):null,code:"",naam:"",aantal:Math.max(1,o.aantal||1),later:false,opm:"Overig"})));
@@ -1581,7 +1587,7 @@ function runProdSearch(key,q,type){
       if(pseq[key]!==seq)return;
       const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),groep:cell(r,ART.groep),
         prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
-        zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
+        m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):null,zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
       items.sort((x,y)=>(y.groep===type)-(x.groep===type));
       psearch[key]={state:"done",items,toon:8};
     }catch(err){if(pseq[key]!==seq)return;psearch[key]={state:"error",items:[],err:errText(err)}}
@@ -1610,6 +1616,7 @@ function pSan(keys){
       ${s.mode==="weet"?`<div class="si-detail"><div class="pq"><input class="in code" type="text" data-prodq="${key}" data-type="${type}" value="${esc(s.code||"")}" placeholder="${hasCat?"Zoek op naam of artikelnummer":"Artikelnummer"}" aria-label="Artikelnummer ${label}" autocomplete="off">
         ${s.naam?`<span class="prod-nm">✓ ${esc(s.naam)}</span>`:""}${prodInfo(s)}<div class="sug" id="sug-${key}">${sugHtml(key)}</div></div>
         <div class="qty"><button type="button" data-sanq="${key}" data-d="-1" ${(s.aantal||1)>1?"":"disabled"} aria-label="Minder">−</button><output class="num">${s.aantal||1}</output><button type="button" data-sanq="${key}" data-d="1" aria-label="Meer">+</button>${dealCfg().pak&&type==="Tegels"?'<span class="unit">pak</span>':""}</div>
+        ${dealCfg().pak&&type==="Tegels"?`<div class="m2c"><label class="m2f"><span class="lb">m² nodig</span><input class="in m2in" type="text" inputmode="decimal" data-m2="${key}" data-f="nodig" value="${s.m2nodig?m2Fmt(s.m2nodig):""}" placeholder="bijv. 24" aria-label="m² nodig voor ${esc(label)}"></label><label class="m2f"><span class="lb">m² per pak${s.m2exact?" · uit Exact":""}</span><input class="in m2in" type="text" inputmode="decimal" data-m2="${key}" data-f="pak" value="${s.m2pak?m2Fmt(s.m2pak):""}" placeholder="op de doos" aria-label="m² per pak ${esc(label)}"></label><span class="m2-res" id="m2r-${key}">${m2Res(s)}</span></div>`:""}
         ${extra==="voeg"?`<input class="in x" type="text" data-bind="san.${key}.voeg" value="${esc(s.voeg||"")}" placeholder="Voegkleur" aria-label="Voegkleur ${label}">`
          :extra==="haaks"?`<div class="segc x">${["links","rechts"].map(h=>`<button type="button" data-set="san.${key}.haaks" data-val="${h}" aria-pressed="${s.haaks===h}">Haaks ${h}</button>`).join("")}</div>`
          :""}${prijsInfo}</div>`:""}
@@ -2001,7 +2008,12 @@ document.addEventListener("focusout",e=>{if(S.page==="betaling"&&e.target.matche
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
   if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;soft();return}
-  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.prodId=null;s.prijs=null;s.kost=null;s.info=null;
+  if(el.dataset.m2){const k=el.dataset.m2,s=S.san[k];if(!s)return;const v=m2Num(el.value);
+    if(el.dataset.f==="nodig")s.m2nodig=v;else{s.m2pak=v;s.m2exact=false}
+    m2Pakken(s);save();const si=el.closest(".si");if(si){const o=si.querySelector(".qty output");if(o)o.textContent=s.aantal||1;const mb=si.querySelector('.qty [data-d="-1"]');if(mb)mb.disabled=!((s.aantal||1)>1);
+      const pr=si.querySelector(".si-prijs");if(pr&&s.prijs>0)pr.innerHTML=`${eurC(s.prijs)} per pak · ${eur((s.aantal||1)*s.prijs)}`}
+    const r=$("#m2r-"+k);if(r)r.innerHTML=m2Res(s);soft();return}
+  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.prodId=null;s.prijs=null;s.kost=null;s.info=null;if(s.m2exact){s.m2pak=null;s.m2exact=false}
     el.parentElement.querySelector(".prod-nm")?.remove();runProdSearch(k,el.value,el.dataset.type);save();return}
   const p=el.dataset.bind;if(!p)return;
   let v=el.value;if(el.hasAttribute("data-num"))v=v===""?null:Math.max(0,Number(v));
@@ -2055,7 +2067,7 @@ document.addEventListener("click",e=>{
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
   if(d.sanq){const s=S.san[d.sanq];s.aantal=Math.max(1,(s.aantal||1)+Number(d.d));save();render();return}
   if(d.sugmeer){const ps=psearch[d.sugmeer];if(ps){ps.toon=(ps.toon||8)+20;renderSug(d.sugmeer)}return}
-  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
+  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.m2pak=p.m2pak||null;s.m2exact=!!p.m2pak;m2Pakken(s);s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
   if(d.allnvt){d.allnvt.split(",").forEach(k=>{const g=SAN[k];if(!g||(g.when&&!g.when(S)))return;g.items.forEach(([key])=>{const s=S.san[key]||(S.san[key]={});if(!s.mode)s.mode="nvt"})});save();render();return}
   if(d.month){const cur=S.plan.uitvoer.split(/\s*\/\s*/).filter(Boolean),i=cur.indexOf(d.month);i>=0?cur.splice(i,1):cur.push(d.month);S.plan.uitvoer=cur.join(" / ");save();render();return}
   if(d.pct){if(d.pct==="custom")S.pay.custom=S.pay.custom??totals().aan;else{S.pay.pct=+d.pct;S.pay.custom=null}save();render();return}
