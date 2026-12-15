@@ -1,6 +1,9 @@
 [build]
   publish = "public"
   functions = "netlify/functions"
+  # Het formulier draait nu op verkoop.expertgroepnederland.nl (zie .github/workflows/deploy-verkoop.yml).
+  # Netlify slaat elke build over; weghalen om Netlify weer te laten bouwen.
+  ignore = "exit 0"
 
 [[headers]]
   for = "/*"
