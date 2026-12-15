@@ -293,8 +293,11 @@ function schoneNaam($s, string $standaard): string { $n = mb_substr(preg_replace
 // ---------- acties ----------
 $ACTIONS = [
   'ping' => function ($p, $u) {
-    if ($u['id']) { try { at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['login'] => nuIso()]]]); } catch (Throwable $e) {} }
-    return ['ok' => true, 'me' => ['id' => $u['id'], 'naam' => $u['naam'], 'rol' => $u['rol'], 'nood' => !empty($u['nood']), 'pinNodig' => !empty($u['pinNodig']), 'opslag' => $u['opslag'] ?? 0]];
+    $totpActief = null; // alleen voor beheerders met een eigen code: is de authenticator al ingesteld?
+    if ($u['id']) { try { $r = at('PATCH', T['vk'] . '/' . $u['id'], ['body' => ['fields' => [VK['login'] => nuIso()], 'returnFieldsByFieldId' => true]]); if ($u['rol'] === 'Beheerder') $totpActief = !empty($r['fields'][VK['totpActief']]); } catch (Throwable $e) {} }
+    $me = ['id' => $u['id'], 'naam' => $u['naam'], 'rol' => $u['rol'], 'nood' => !empty($u['nood']), 'pinNodig' => !empty($u['pinNodig']), 'opslag' => $u['opslag'] ?? 0];
+    if ($totpActief !== null) $me['totpActief'] = $totpActief;
+    return ['ok' => true, 'me' => $me];
   },
 
   // Marge tonen: PIN controleren (5 fouten → 10 minuten wachten)

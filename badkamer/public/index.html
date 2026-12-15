@@ -524,11 +524,22 @@ body.locked{overflow:hidden}
 .gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px 16px;background:rgb(245 245 247 / .86);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px)}
 .gate[hidden]{display:none}
 .gate-card{width:100%;max-width:400px;background:var(--bg);border-radius:22px;padding:36px 28px 28px;box-shadow:0 1px 2px rgb(0 0 0 / .04),0 20px 50px rgb(0 0 0 / .1);display:grid;gap:18px;text-align:center}
-.gate-card img{height:44px;justify-self:center}
+.gate-card>img{height:44px;justify-self:center}
 .gate-card h1{margin:4px 0 0;font-size:28px;line-height:1.14;letter-spacing:-.02em;font-weight:600}
 .gate-card p{margin:0;color:var(--label2);font-size:15px}
 .gate-card .btn{width:100%;height:50px}
 .gate-err{min-height:20px;color:var(--red);font-size:14px}
+/* eerste keer: Google Authenticator instellen (beheerder) */
+.tw .gate-card{max-width:440px;text-align:left;gap:14px}
+.tw .gate-card h1{font-size:26px}
+.tw-stap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.tw-apps{display:flex;gap:8px;flex-wrap:wrap}.gate-card .tw-apps .btn{flex:1;width:auto;height:44px}
+.gate-card .btn.ghost{height:44px}
+.tw-qr{justify-self:center;width:auto;height:auto}
+.gate-card p.tw-klein{font-size:13px}
+.tw-key{display:block;text-align:center;font-size:15px;word-break:break-all;-webkit-user-select:all;user-select:all}
+.tw .in.code6{width:100%;height:52px;font-size:24px}
+.tw .gate-err:empty{display:none}
 </style>
 <style>
 /* ---------- marge ---------- */
@@ -687,6 +698,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
   <button class="btn primary" id="gateBtn" type="submit">Inloggen</button>
   <div class="gate-err" id="gateErr" role="alert"></div>
 </form></div>
+<div class="gate tw" id="tw" hidden role="dialog" aria-modal="true" aria-label="Goedkeuringscode instellen"></div>
 <script>
 /* ================= Airtable: Exact Sync - TESTOMGEVING (99) ================= */
 const BASE="apprg09P0WXuq0rzl";
@@ -2088,7 +2100,7 @@ document.addEventListener("click",e=>{
     case "totpstart":if(ADM.sellers.find(x=>x.id===ME?.id)?.totpActief&&!confirm("Opnieuw instellen? De oude code in je app werkt daarna niet meer."))break;
       admAction("adminTotpStart",{}).then(async r=>{if(!r)return;ADM.totp=r;render();await laadQr();const el=$("#qr");if(el&&window.QRCode){el.innerHTML="";new QRCode(el,{text:r.uri,width:168,height:168})}});break;
     case "totpstop":ADM.totp=null;render();break;
-    case "totpok":admAction("adminTotpConfirm",{code:($("#totp-bev")?.value||"").replace(/\D/g,"")},"Je goedkeuringscode is actief.").then(r=>{if(r){ADM.totp=null;ADM.sellers=ADM.sellers.map(x=>x.id===ME?.id?{...x,totpActief:true}:x);render()}});break;
+    case "totpok":admAction("adminTotpConfirm",{code:($("#totp-bev")?.value||"").replace(/\D/g,"")},"Je goedkeuringscode is actief.").then(r=>{if(r){ADM.totp=null;if(ME)ME.totpActief=true;ADM.sellers=ADM.sellers.map(x=>x.id===ME?.id?{...x,totpActief:true}:x);render()}});break;
     case "bordersfilter":UI.btab="orders";UI.bof=b.dataset.f;render();break;
     case "snew":ADM.nieuw=true;ADM.edit=null;ADM.msg=null;render();setTimeout(()=>$("#sf-naam")?.focus(),50);break;
     case "sfcancel":ADM.nieuw=false;ADM.edit=null;render();break;
@@ -2287,7 +2299,57 @@ const isAdmin=()=>ME?.rol==="Beheerder";
 function setMe(me){ME=me||null;if(!ME)return;
   const vorige=store.get(ME_KEY);
   if(vorige&&vorige!==(ME.id||"nood")){store.del(DRAFT);const pl=S.plaats;S=blank();S.plaats=pl;resumePage=null;result=null}
-  store.set(ME_KEY,ME.id||"nood");S.verkoper=ME.naam;store.set(SELLER,ME.naam);save();render()}
+  store.set(ME_KEY,ME.id||"nood");S.verkoper=ME.naam;store.set(SELLER,ME.naam);save();render();twCheck()}
+/* ---- eerste keer inloggen als beheerder: Google Authenticator instellen (wizard) ---- */
+const TW_LATER="tw-later";let TW=null;
+const twLater=()=>{try{return sessionStorage.getItem(TW_LATER)==="1"}catch{return false}};
+function twCheck(){if(!TW&&ME?.id&&isAdmin()&&ME.totpActief===false&&!twLater()){TW={step:1};renderTw()}}
+function renderTw(){const el=$("#tw");if(!el)return;
+  if(!TW){el.hidden=true;el.innerHTML="";if($("#gate").hidden)document.body.classList.remove("locked");return}
+  el.hidden=false;document.body.classList.add("locked");
+  const s=TW.step,voor=(ME?.naam||"").split(" ")[0],dis=TW.busy?" disabled":"",err=`<div class="gate-err" role="alert">${TW.err?esc(TW.err):""}</div>`;
+  const later=`<button class="btn ghost" data-tw="later"${dis}>Later</button>`;
+  let b;
+  if(s===1)b=`<h1>Welkom${voor?" "+esc(voor):""}.</h1>
+    <p>Als beheerder keur je orders onder 35% marge goed met een code uit de app <b>Google Authenticator</b>. Je stelt dit één keer in; het duurt een paar minuten.</p>
+    <p><b>Installeer eerst de app</b> op je telefoon (gratis):</p>
+    <div class="tw-apps"><a class="btn sm" href="https://apps.apple.com/app/google-authenticator/id388497605" target="_blank" rel="noopener">iPhone</a><a class="btn sm" href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2" target="_blank" rel="noopener">Android</a></div>
+    ${err}<button class="btn primary" data-tw="start"${dis}>${TW.busy?"Even geduld…":"Ik heb de app"}</button>${later}`;
+  else if(s===2)b=`<h1>Koppel de app.</h1>
+    <p>Open Google Authenticator, tik op <b>+</b> en kies <b>QR-code scannen</b>. Scan deze code:</p>
+    <div id="tw-qr" class="qr tw-qr"></div>
+    <p class="tw-klein">Lees je dit op dezelfde telefoon? <a href="${esc(TW.uri)}">Tik hier om toe te voegen</a>, of kies in de app <b>Instelsleutel invoeren</b> en typ deze sleutel (tijdgebaseerd):</p>
+    <code class="code sm tw-key">${esc(TW.secret.replace(/(.{4})/g,"$1 ").trim())}</code>
+    <button class="btn primary" data-tw="naar3">Volgende</button>${later}`;
+  else if(s===3)b=`<h1>Controle.</h1>
+    <p>Vul de 6 cijfers in die de app nu toont bij <b>De Badkamer Expert</b>.</p>
+    <input class="in code6" id="tw-code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" aria-label="6 cijfers uit de app">
+    ${err}<button class="btn primary" data-tw="ok"${dis}>${TW.busy?"Controleren…":"Bevestigen"}</button><button class="btn ghost" data-tw="terug"${dis}>Terug naar de QR-code</button>`;
+  else b=`<h1>Klaar.</h1>
+    <p>Je goedkeuringscode is actief. Wil een verkoper een order onder 35% marge plaatsen, dan geef je de 6 cijfers die de app op dat moment toont. Elke code werkt één keer.</p>
+    <p class="tw-klein">Nieuwe telefoon? Stel het opnieuw in via Beheer → Verkopers.</p>
+    <button class="btn primary" data-tw="sluit">Sluiten</button>`;
+  el.innerHTML=`<div class="gate-card"><img src="logo.svg" alt="De Badkamer Expert"><div class="tw-stap">${s<4?`Stap ${s} van 3 · goedkeuringscode`:"Goedkeuringscode ingesteld"}</div>${b}</div>`;
+  if(s===2)laadQr().then(()=>{const q=$("#tw-qr");if(!q||!TW?.uri)return;if(!window.QRCode){q.remove();return}q.innerHTML="";new QRCode(q,{text:TW.uri,width:168,height:168})});
+  if(s===3)setTimeout(()=>$("#tw-code")?.focus(),50);
+}
+$("#tw").addEventListener("click",async ev=>{const t=ev.target.closest("[data-tw]");if(!t||!TW||TW.busy)return;const a=t.dataset.tw;TW.err=null;
+  if(a==="later"){try{sessionStorage.setItem(TW_LATER,"1")}catch{}TW=null;renderTw();return}
+  if(a==="sluit"){TW=null;renderTw();return}
+  if(a==="terug"){TW.step=2;renderTw();return}
+  if(a==="naar3"){TW.step=3;renderTw();return}
+  if(a==="start"){TW.busy=true;renderTw();
+    try{const r=await api("adminTotpStart",{});TW={step:2,secret:r.secret,uri:r.uri}}catch(e){TW.busy=false;TW.err=errText(e)}
+    renderTw();return}
+  if(a==="ok"){const code=($("#tw-code")?.value||"").replace(/\D/g,"");
+    if(code.length!==6){TW.err="Vul de 6 cijfers uit de app in.";renderTw();return}
+    TW.busy=true;renderTw();
+    try{await api("adminTotpConfirm",{code});ME.totpActief=true;ADM.sellers=ADM.sellers.map(x=>x.id===ME.id?{...x,totpActief:true}:x);TW={step:4};render()}
+    catch(e){TW.busy=false;TW.err=errText(e)}
+    renderTw()}
+});
+$("#tw").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.id==="tw-code"){ev.preventDefault();$('#tw [data-tw="ok"]')?.click()}});
+$("#tw").addEventListener("input",ev=>{if(ev.target.id==="tw-code"){const v=ev.target.value.replace(/\D/g,"").slice(0,6);if(v!==ev.target.value)ev.target.value=v}});
 function logout(){store.del(CODE_KEY);store.del(ME_KEY);store.del(DRAFT);store.del(SELLER);location.reload()}
 $("#gateForm").addEventListener("submit",async ev=>{ev.preventDefault();
   const i=$("#gateCode"),b=$("#gateBtn"),code=i.value.trim();if(!code)return;

@@ -195,8 +195,12 @@ function pick(fields, allowed) {
 
 const actions = {
   ping: async (_, u) => {
-    if (u.id) at("PATCH", `${T.vk}/${u.id}`, { body: { fields: { [VK.login]: new Date().toISOString() } } }).catch(() => {});
-    return { ok: true, me: { id: u.id, naam: u.naam, rol: u.rol, nood: !!u.nood, pinNodig: !!u.pinNodig, opslag: u.opslag || 0 } };
+    let totpActief; // alleen voor beheerders met een eigen code: is de authenticator al ingesteld?
+    if (u.id) {
+      const p = at("PATCH", `${T.vk}/${u.id}`, { body: { fields: { [VK.login]: new Date().toISOString() }, returnFieldsByFieldId: true } });
+      if (u.rol === "Beheerder") { try { totpActief = !!(await p).fields?.[VK.totpActief]; } catch {} } else p.catch(() => {});
+    }
+    return { ok: true, me: { id: u.id, naam: u.naam, rol: u.rol, nood: !!u.nood, pinNodig: !!u.pinNodig, opslag: u.opslag || 0, totpActief } };
   },
 
   // Marge tonen: PIN controleren (5 fouten → 10 minuten wachten)
