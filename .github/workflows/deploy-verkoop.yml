@@ -2,8 +2,8 @@
 # bij elke push naar deze branch die het formulier of de PHP-server verandert.
 #
 # Nodig (GitHub > Settings > Secrets and variables > Actions > New repository secret):
-#   VERKOOP_FTP_USER      FTP-gebruiker uit Plesk (met als map de verkoop-map)
-#   VERKOOP_FTP_PASSWORD  wachtwoord van die FTP-gebruiker
+#   VERKOOP_FTP_PASSWORD  wachtwoord van FTP-account 'verkoopdeploy' (Plesk, hoofdmap = verkoop-map)
+#   VERKOOP_FTP_USER      alleen als de FTP-gebruiker anders heet dan 'verkoopdeploy'
 # badkamer-config.php staat buiten de website-map en wordt hier nooit aangeraakt.
 name: Deploy verkoop
 
@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 10
     env:
       FTP_HOST: server149.mijndomeinhosting.nl
-      FTP_USER: ${{ secrets.VERKOOP_FTP_USER }}
+      FTP_USER: ${{ secrets.VERKOOP_FTP_USER || 'verkoopdeploy' }}
       FTP_PASSWORD: ${{ secrets.VERKOOP_FTP_PASSWORD }}
       SITE: https://verkoop.expertgroepnederland.nl
     steps:
@@ -41,7 +41,7 @@ jobs:
       - name: Uploaden via FTPS
         run: |
           if [ -z "$FTP_USER" ] || [ -z "$FTP_PASSWORD" ]; then
-            echo "::warning::VERKOOP_FTP_USER / VERKOOP_FTP_PASSWORD ontbreken nog; niets geüpload."
+            echo "::warning::VERKOOP_FTP_PASSWORD ontbreekt nog; niets geüpload."
             exit 0
           fi
           printf 'machine %s login %s password %s\n' "$FTP_HOST" "$FTP_USER" "$FTP_PASSWORD" > "$RUNNER_TEMP/netrc"
@@ -60,7 +60,7 @@ jobs:
           rm -f "$RUNNER_TEMP/netrc"
 
       - name: Controle live site
-        if: env.FTP_USER != ''
+        if: env.FTP_PASSWORD != ''
         run: |
           sleep 3
           diff <(curl -fsS "$SITE/") badkamer/public/index.html > /dev/null && echo "index.html is live"
