@@ -64,7 +64,15 @@ jobs:
         run: |
           sleep 3
           diff <(curl -fsS "$SITE/") badkamer/public/index.html > /dev/null && echo "index.html is live"
-          code=$(curl -s -o /tmp/ping.json -w '%{http_code}' -X POST "$SITE/api" \
-            -H 'Content-Type: application/json' -H 'X-Access-Code: GEEN-CODE' -d '{"action":"ping"}')
-          cat /tmp/ping.json; echo
-          [ "$code" = "401" ] || { echo "::error::/api gaf $code in plaats van 401"; exit 1; }
+          # De hosting toont soms een bot-controle (HTML-pagina) aan GitHub-servers; dan opnieuw proberen
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/ping.json -w '%{http_code}' -X POST "$SITE/api" \
+              -H 'Content-Type: application/json' -H 'X-Access-Code: GEEN-CODE' -d '{"action":"ping"}')
+            [ "$code" = "401" ] && break
+            grep -qi '<html' /tmp/ping.json || break
+            echo "Bot-controle van de hosting (poging $i), opnieuw over 10 seconden"; sleep 10
+          done
+          head -c 300 /tmp/ping.json; echo
+          if [ "$code" = "401" ]; then echo "/api werkt"
+          elif grep -qi '<html' /tmp/ping.json; then echo "::warning::/api niet te controleren: de hosting toont een bot-controle aan GitHub. De bestanden staan wel live."
+          else echo "::error::/api gaf $code in plaats van 401"; exit 1; fi
