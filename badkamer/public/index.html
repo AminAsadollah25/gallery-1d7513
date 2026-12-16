@@ -1030,7 +1030,7 @@ function docModel(){
   const t=totals(),k=S.klant;
   const san=[],rmn=(S.ruimtes||[]).length;sanGroups().forEach(([gk,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key];if(!s||!s.mode||s.mode==="nvt")return;
     if(g.ruimte)label=g.title+" · "+label;else if(gk==="tegels"&&rmn)label=hoofdRuimte()+" · "+label;
-    san.push({type:g.type,label,prijs:dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs||null):null,code:s.mode==="weet"?(s.code||"").trim():"",naam:s.mode==="weet"?(s.naam||""):"",aantal:s.mode==="weet"?(s.aantal||1):null,later:s.mode==="later",
+    san.push({type:g.type,label,prijs:dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs||null):null,code:s.mode==="weet"?(s.code||"").trim():"",naam:s.mode==="weet"?(s.naam||""):"",merk:s.mode==="weet"?(s.merk||""):"",aantal:s.mode==="weet"?(s.aantal||1):null,later:s.mode==="later",
       opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",s.mode==="weet"&&dealCfg().pak&&g.type==="Tegels"&&s.m2pak>0?`${s.aantal||1} pak × ${m2Fmt(s.m2pak)} m² = ${m2Fmt((s.aantal||1)*s.m2pak)} m²`+(s.m2nodig>0?` (nodig ${m2Fmt(s.m2nodig)} m²)`:""):"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
       ...(s.mode==="later"&&levOf(s.lev)?{lev:levOf(s.lev).naam,schatting:data.ond[tegelType(key)]?Math.round(data.ond[tegelType(key)]*(1+levOf(s.lev).pct)):null}:{})})}));
   // Overig zonder prijs (of bij losse afname): in de lijst met onderdelen
@@ -1053,7 +1053,7 @@ const delenVan=d=>d.delen&&d.delen.length?d.delen:[{deal:d.deal,pakket:d.pakket,
 function deelRegels(x){const R=[];if(x.pakket)R.push({t:x.pakket.naam});
   if(x.toilet)R.push({t:"Toilet in badkamer",r:"inbegrepen"});if(x.bad)R.push({t:"Badmontage",r:"inbegrepen"});
   (x.upg||[]).forEach(u=>R.push({t:u.label||((u.qty>1?u.qty+" × ":"")+u.naam),noot:u.noot}));return R}
-const deelSan=x=>(x.san||[]).map(y=>({t:y.label,r:y.later?"kiest later":(y.aantal>1?y.aantal+" × ":"")+(y.code||"gekozen"),noot:[y.naam,y.opm].filter(Boolean).join(" · ")}));
+const deelSan=x=>(x.san||[]).map(y=>({t:y.label,r:y.later?"kiest later":(y.aantal>1?y.aantal+" × ":"")+(y.code||"gekozen"),noot:[y.merk?"Merk "+y.merk:"",zonderMerk(y.naam,y.merk),y.opm].filter(Boolean).join(" · ")}));
 
 /* ================= Airtable via the viewer's connector ================= */
 function errText(e){
@@ -1598,7 +1598,7 @@ function runProdSearch(key,q,type){
   ptimer[key]=setTimeout(async()=>{const seq=pseq[key]=(pseq[key]||0)+1;
     try{const p=await api("searchArtikel",{q});
       if(pseq[key]!==seq)return;
-      const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),groep:cell(r,ART.groep),
+      const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),merk:merkUitTekst(cell(r,ART.oms)),groep:cell(r,ART.groep),
         prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
         m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):m2UitTekst(cell(r,ART.opm)+"\n"+cell(r,ART.extra)),zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
       items.sort((x,y)=>(y.groep===type)-(x.groep===type));
@@ -1616,7 +1616,17 @@ function sugHtml(key){const ps=psearch[key];if(!ps||ps.state==="idle")return "";
 // Gegevens van het gekozen artikel uit Exact, zodat de verkoper ziet wat hij kiest
 const EENHEID={piece:"stuk",pieces:"stuks",box:"doos",pack:"pak",package:"pak",set:"set",meter:"meter",m:"meter",m2:"m²",sqm:"m²",hour:"uur",liter:"liter",kg:"kg"};
 const eenheidNl=x=>EENHEID[String(x||"").trim().toLowerCase()]||x||"";
-function prodInfo(s){const i=s.info;if(!i)return "";const per=eenheidNl(i.per);const r=[["Artikel",s.code],["Groep",i.groep],["Zoekcode",i.zoek],["Eenheid",per],["Barcode",i.barcode]].filter(x=>x[1]);
+/* Merk (fabrikant): Exact heeft nog geen merkveld, dus voorlopig uit het begin van de omschrijving.
+   Komt er een merkenlijst of een veld uit Exact, dan alleen merkUitTekst/MERKEN vervangen. */
+const MERKEN=[["BRAUER"],["Badkamer Expert"],["Aloni"],["Fabriecio"],["Riko"],["Xellanz"],["Geberit"],["Sunshower"],["TECE","TECE"],["Belrad","BELRAD"],["Grohe"],["Hansgrohe"],["Villeroy & Boch","Villeroy"],["Duravit"],["Ideal Standard"],["Sphinx"],["Wiesbaden"],["Saniclass"],["Plieger"],["Differnz"],["Hotbath"],["Allibert"],["Radson"],["Vasco"],["Jaga"],["Novabell"],["Cercom"],["Del Conca"],["Padana"],["Dom"],["Mosa"],["Marazzi"],["Atlas Concorde"],["Ragno"],["Imola"],["Flaminia"]]
+  .map(([n,pre])=>[n,pre?new RegExp("^"+pre.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i"):new RegExp("^"+n.replace(/[.*+?^${}()|[\]\\&]/g,"\\$&")+"\\b","i")]);
+const GEEN_MERK=/^(beste koop|los|losse|set)$/i;
+function merkUitTekst(t){t=String(t||"").trim();if(!t)return "";for(const [n,re] of MERKEN)if(re.test(t))return n;
+  const m=t.match(/^([A-Za-zÀ-ÿ][\w&'’.À-ÿ]*(?: [\w&'’.À-ÿ]+){0,2})\s+[-|]\s+\S/);return m&&!GEEN_MERK.test(m[1])&&m[1].length<=25?m[1]:""}
+// Omschrijving zonder het merk ervoor (voor de koopovereenkomst, waar het merk apart staat)
+function zonderMerk(naam,merk){naam=String(naam||"");if(!merk)return naam;const i=naam.toLowerCase().indexOf(merk.toLowerCase());
+  return i===0&&!/[A-Za-zÀ-ÿ]/.test(naam.charAt(merk.length))?naam.slice(merk.length).replace(/^\s*(collectie\s*)?[-|:]?\s*/i,"")||naam:naam}
+function prodInfo(s){const i=s.info;if(!i)return "";const per=eenheidNl(i.per);const r=[["Merk",s.merk],["Artikel",s.code],["Groep",i.groep],["Zoekcode",i.zoek],["Eenheid",per],["Barcode",i.barcode]].filter(x=>x[1]);
   return `<div class="prod-info"><dl>${r.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}${s.prijs?`<dt class="intern">Verkoopprijs</dt><dd class="intern num">${eurC(s.prijs)}${per?" per "+esc(per):""}</dd>`:""}</dl>${i.extra?`<p>${esc(i.extra)}</p>`:""}${i.opm?`<p class="intern">${esc(i.opm)}</p>`:""}</div>`}
 function renderSug(key){const el=$("#sug-"+key);if(el)el.innerHTML=sugHtml(key)}
 function pSan(keys){
@@ -2035,7 +2045,7 @@ document.addEventListener("input",e=>{const el=e.target;
     m2Pakken(s);save();const si=el.closest(".si");if(si){const o=si.querySelector(".qty output");if(o)o.textContent=s.aantal||1;const mb=si.querySelector('.qty [data-d="-1"]');if(mb)mb.disabled=!((s.aantal||1)>1);
       const pr=si.querySelector(".si-prijs");if(pr&&s.prijs>0)pr.innerHTML=`${eurC(s.prijs)} per pak · ${eur((s.aantal||1)*s.prijs)}`}
     const r=$("#m2r-"+k);if(r)r.innerHTML=m2Res(s);soft();return}
-  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.prodId=null;s.prijs=null;s.kost=null;s.info=null;if(s.m2exact){s.m2pak=null;s.m2exact=false}
+  if(el.dataset.prodq){const k=el.dataset.prodq,s=S.san[k]||(S.san[k]={});s.code=el.value;s.naam="";s.merk="";s.prodId=null;s.prijs=null;s.kost=null;s.info=null;if(s.m2exact){s.m2pak=null;s.m2exact=false}
     el.parentElement.querySelector(".prod-nm")?.remove();runProdSearch(k,el.value,el.dataset.type);save();return}
   if(el.hasAttribute("data-eind")){const te=el.value===""?null:Math.max(0,Number(el.value));const b=brutoPrijs(totals());
     S.pay.korting=te==null||!(b>0)?null:Math.max(0,Math.round((b-te)*100)/100)||null;
@@ -2099,7 +2109,7 @@ document.addEventListener("click",e=>{
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
   if(d.sanq){const s=S.san[d.sanq];s.aantal=Math.max(1,(s.aantal||1)+Number(d.d));save();render();return}
   if(d.sugmeer){const ps=psearch[d.sugmeer];if(ps){ps.toon=(ps.toon||8)+20;renderSug(d.sugmeer)}return}
-  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.m2pak=p.m2pak||null;s.m2exact=!!p.m2pak;m2Pakken(s);s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
+  if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.merk=p.merk||"";s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.m2pak=p.m2pak||null;s.m2exact=!!p.m2pak;m2Pakken(s);s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
   if(d.allnvt){d.allnvt.split(",").forEach(k=>{const g=SAN[k];if(!g||(g.when&&!g.when(S)))return;g.items.forEach(([key])=>{const s=S.san[key]||(S.san[key]={});if(!s.mode)s.mode="nvt"})});save();render();return}
   if(d.month){const cur=S.plan.uitvoer.split(/\s*\/\s*/).filter(Boolean),i=cur.indexOf(d.month);i>=0?cur.splice(i,1):cur.push(d.month);S.plan.uitvoer=cur.join(" / ");save();render();return}
   if(d.pct){if(d.pct==="custom")S.pay.custom=S.pay.custom??totals().aan;else{S.pay.pct=+d.pct;S.pay.custom=null}save();render();return}
