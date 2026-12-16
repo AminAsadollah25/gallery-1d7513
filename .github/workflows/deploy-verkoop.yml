@@ -1,9 +1,12 @@
 # Zet het verkoopformulier automatisch op verkoop.expertgroepnederland.nl (mijndomein / Plesk)
 # bij elke push naar deze branch die het formulier of de PHP-server verandert.
 #
-# Nodig (GitHub > Settings > Secrets and variables > Actions > New repository secret):
-#   VERKOOP_FTP_PASSWORD  wachtwoord van FTP-account 'verkoopdeploy' (Plesk, hoofdmap = verkoop-map)
-#   VERKOOP_FTP_USER      alleen als de FTP-gebruiker anders heet dan 'verkoopdeploy'
+# Hoe het live komt:
+# 1. Deze workflow zet precies de bestanden van de website-map op de branch 'verkoop-live'
+#    (index.html, logo.svg, .htaccess, api.php, data/.htaccess).
+# 2. Plesk (Websites & Domains > verkoop > Git) haalt die branch zelf op en zet hem in de website-map.
+#    Automatisch via de webhook van Plesk in GitHub (Settings > Webhooks).
+# 3. Reserve: staat VERKOOP_FTP_PASSWORD als secret, dan ook nog via FTPS (mag mislukken).
 # badkamer-config.php staat buiten de website-map en wordt hier nooit aangeraakt.
 name: Deploy verkoop
 
@@ -21,12 +24,12 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       FTP_HOST: server149.mijndomeinhosting.nl
       FTP_USER: ${{ secrets.VERKOOP_FTP_USER || 'verkoopdeploy' }}
@@ -38,7 +41,25 @@ jobs:
       - name: Controle PHP
         run: php -l badkamer/php/api.php
 
-      - name: Uploaden via FTPS
+      - name: Branch verkoop-live bijwerken (Plesk haalt die op)
+        run: |
+          out="$RUNNER_TEMP/live"; rm -rf "$out"; mkdir -p "$out/data"
+          cp badkamer/public/index.html badkamer/public/logo.svg "$out/"
+          cp badkamer/php/.htaccess badkamer/php/api.php "$out/"
+          cp badkamer/php/data/.htaccess "$out/data/.htaccess"
+          printf 'Alleen de bestanden van verkoop.expertgroepnederland.nl, gemaakt door .github/workflows/deploy-verkoop.yml.\nNiet hier wijzigen: komt van %s (%s).\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > "$out/LEESMIJ.txt"
+          cd "$out"
+          git init -q -b verkoop-live
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Live: ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" verkoop-live
+          echo "verkoop-live bijgewerkt naar ${GITHUB_SHA::7}"
+
+      - name: Uploaden via FTPS (reserve)
+        continue-on-error: true
+        timeout-minutes: 3
         run: |
           if [ -z "$FTP_USER" ] || [ -z "$FTP_PASSWORD" ]; then
             echo "::warning::VERKOOP_FTP_PASSWORD ontbreekt nog; niets geüpload."
@@ -47,8 +68,7 @@ jobs:
           printf 'machine %s login %s password %s\n' "$FTP_HOST" "$FTP_USER" "$FTP_PASSWORD" > "$RUNNER_TEMP/netrc"
           chmod 600 "$RUNNER_TEMP/netrc"
           up() { # lokaal bestand, naam op de server; eerst als .new, dan hernoemen (geen halve bestanden live)
-            curl --fail --silent --show-error --ssl-reqd --connect-timeout 30 --retry 4 --retry-delay 30 --retry-all-errors --netrc-file "$RUNNER_TEMP/netrc" \
-              --retry 3 --retry-delay 5 \
+            curl --fail --silent --show-error --ssl-reqd --connect-timeout 20 --retry 1 --retry-delay 10 --retry-all-errors --netrc-file "$RUNNER_TEMP/netrc" \
               -T "$1" "ftp://$FTP_HOST/$2.new" \
               -Q "-RNFR $2.new" -Q "-RNTO $2"
             echo "ok: $2"
@@ -60,10 +80,15 @@ jobs:
           rm -f "$RUNNER_TEMP/netrc"
 
       - name: Controle live site
-        if: env.FTP_PASSWORD != ''
         run: |
-          sleep 3
-          diff <(curl -fsS "$SITE/") badkamer/public/index.html > /dev/null && echo "index.html is live"
+          # Plesk heeft even nodig na de webhook: tot 3 minuten wachten
+          live=0
+          for i in $(seq 1 18); do
+            if diff <(curl -fsS "$SITE/" 2>/dev/null) badkamer/public/index.html > /dev/null; then live=1; break; fi
+            sleep 10
+          done
+          if [ "$live" = 1 ]; then echo "index.html is live"
+          else echo "::warning::index.html op de site is nog de oude versie. Staat Plesk Git op automatisch met de webhook in GitHub?"; fi
           # De hosting toont soms een bot-controle (HTML-pagina) aan GitHub-servers; dan opnieuw proberen
           for i in 1 2 3; do
             code=$(curl -s -o /tmp/ping.json -w '%{http_code}' -X POST "$SITE/api" \
