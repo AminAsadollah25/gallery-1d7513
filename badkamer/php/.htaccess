@@ -13,7 +13,7 @@ DirectoryIndex index.html
 </IfModule>
 
 # Instellingen, opslag en hulpbestanden zijn nooit van buitenaf te openen
-<FilesMatch "^(config\.php|config\.sample\.php|staat\.json|.*\.md)$">
+<FilesMatch "^(config\.php|config\.sample\.php|staat\.json|live-sha\.txt|deploy-pull\.php|LEESMIJ\.txt|.*\.md)$">
   Require all denied
 </FilesMatch>
 

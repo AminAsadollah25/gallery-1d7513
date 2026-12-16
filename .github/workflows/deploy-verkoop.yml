@@ -4,9 +4,9 @@
 # Hoe het live komt:
 # 1. Deze workflow zet precies de bestanden van de website-map op de branch 'verkoop-live'
 #    (index.html, logo.svg, .htaccess, api.php, data/.htaccess).
-# 2. Plesk (Websites & Domains > verkoop > Git) haalt die branch zelf op en zet hem in de website-map.
-#    Automatisch via de webhook van Plesk in GitHub (Settings > Webhooks).
-# 3. Reserve: staat VERKOOP_FTP_PASSWORD als secret, dan ook nog via FTPS (mag mislukken).
+# 2. Direct via FTPS (secret VERKOOP_FTP_PASSWORD). Mag mislukken: de hosting blokkeert GitHub soms.
+# 3. Reserve: deploy-pull.php draait elke 5 minuten als ingeroosterde taak in Plesk en haalt
+#    'verkoop-live' zelf op (token 'github_token' in badkamer-config.php).
 # badkamer-config.php staat buiten de website-map en wordt hier nooit aangeraakt.
 name: Deploy verkoop
 
@@ -39,13 +39,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Controle PHP
-        run: php -l badkamer/php/api.php
+        run: php -l badkamer/php/api.php && php -l badkamer/php/deploy-pull.php
 
       - name: Branch verkoop-live bijwerken (Plesk haalt die op)
         run: |
           out="$RUNNER_TEMP/live"; rm -rf "$out"; mkdir -p "$out/data"
           cp badkamer/public/index.html badkamer/public/logo.svg "$out/"
-          cp badkamer/php/.htaccess badkamer/php/api.php "$out/"
+          cp badkamer/php/.htaccess badkamer/php/api.php badkamer/php/deploy-pull.php "$out/"
           cp badkamer/php/data/.htaccess "$out/data/.htaccess"
           printf 'Alleen de bestanden van verkoop.expertgroepnederland.nl, gemaakt door .github/workflows/deploy-verkoop.yml.\nNiet hier wijzigen: komt van %s (%s).\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > "$out/LEESMIJ.txt"
           cd "$out"
@@ -76,6 +76,7 @@ jobs:
           up badkamer/php/.htaccess   .htaccess
           up badkamer/public/logo.svg logo.svg
           up badkamer/php/api.php     api.php
+          up badkamer/php/deploy-pull.php deploy-pull.php
           up badkamer/public/index.html index.html
           rm -f "$RUNNER_TEMP/netrc"
 

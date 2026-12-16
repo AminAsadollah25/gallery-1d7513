@@ -8,4 +8,6 @@ return [
   'airtable_token' => '',
   // Noodcode voor beheer (werkt als er geen beheerder meer kan inloggen)
   'access_code' => '',
+  // Alleen voor deploy-pull.php (reserve-deploy): fine-grained GitHub-token, alleen deze repo, Contents: Read-only
+  'github_token' => '',
 ];
