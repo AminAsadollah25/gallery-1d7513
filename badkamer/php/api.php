@@ -395,7 +395,7 @@ $ACTIONS = [
       if (!$alGoed) {
         $totp = $p['totp'] ?? null;
         $door = $totp ? totpBeheerder($totp) : null;
-        if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de beheerder klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van de beheerder nodig.');
+        if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de manager klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van het management nodig.');
         $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $mOk ? $m : 0; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso();
       }
     }
@@ -489,6 +489,29 @@ $ACTIONS = [
     if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
     at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Aangevraagd', GK['reden'] => $reden, GK['marge'] => null, GK['door'] => null, GK['op'] => null, GK['reactie'] => null]]]);
     return ['ok' => true];
+  },
+
+  // Verkoper vult de code van een manager in (ook als er al een aanvraag in het beheerpaneel wacht)
+  'goedkeuringCode' => function ($p, $u) {
+    $key = 'gk:' . ($u['id'] ?: ($u['naam'] ?? ''));
+    $f = staat(fn($s) => [null, $s['pinFails'][$key] ?? null]);
+    if ($f && $f['n'] >= 5 && nuMs() - $f['t'] < 10 * 60000) throw new Fail(429, 'too_many', 'Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.');
+    $id = $p['id'] ?? null;
+    $r = getOrder($u, $id);
+    if (($r['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen een concept kan goedkeuring krijgen.');
+    $reden = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 1000);
+    if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
+    $door = totpBeheerder(jsString($p['code'] ?? ''));
+    if (!$door) {
+      $n = ($f && nuMs() - $f['t'] < 10 * 60000 ? $f['n'] : 0) + 1;
+      staat(function ($s) use ($key, $n) { $s['pinFails'][$key] = ['n' => $n, 't' => nuMs()]; return [$s, null]; });
+      throw new Fail(400, 'bad_request', 'Deze code klopt niet of is al gebruikt. Vraag de manager om de nieuwste code.');
+    }
+    staat(function ($s) use ($key) { unset($s['pinFails'][$key]); return [$s, null]; });
+    $m = $r['fields'][MARGE_VELD] ?? null;
+    $marge = is_int($m) || is_float($m) ? $m : 0;
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Goedgekeurd', GK['marge'] => $marge, GK['door'] => $door . ' (code)', GK['op'] => nuIso(), GK['reden'] => $reden, GK['reactie'] => null]]]);
+    return ['ok' => true, 'goedkeuring' => ['status' => 'Goedgekeurd', 'marge' => $marge, 'door' => 'management']];
   },
 
   'adminGoedkeuring' => function ($p, $u) {

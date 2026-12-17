@@ -290,7 +290,7 @@ const actions = {
       const alGoed = g[GK.status] === "Goedgekeurd" && typeof g[GK.marge] === "number" && (!mOk || m >= g[GK.marge] - 0.0005);
       if (!alGoed) {
         const door = totp ? await totpBeheerder(totp) : null;
-        if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de beheerder klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van de beheerder nodig.");
+        if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de manager klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van het management nodig.");
         Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: mOk ? m : 0, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
       }
     }
@@ -385,6 +385,25 @@ const actions = {
     if (!reden) throw new Fail(400, "bad_request", "Geef een korte reden.");
     await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Aangevraagd", [GK.reden]: reden, [GK.marge]: null, [GK.door]: null, [GK.op]: null, [GK.reactie]: null } } });
     return { ok: true };
+  },
+
+  // Verkoper vult de code van een manager in (ook als er al een aanvraag in het beheerpaneel wacht)
+  goedkeuringCode: async ({ id, code, reden }, u) => {
+    const key = "gk:" + (u.id || u.naam), f = pinFails.get(key);
+    if (f && f.n >= 5 && Date.now() - f.t < 10 * 60000) throw new Fail(429, "too_many", "Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.");
+    const r = await getOrder(u, id);
+    if (r.fields?.[O.status] !== "Concept") throw new Fail(400, "bad_request", "Alleen een concept kan goedkeuring krijgen.");
+    reden = String(reden || "").trim().slice(0, 1000);
+    if (!reden) throw new Fail(400, "bad_request", "Geef een korte reden.");
+    const door = await totpBeheerder(String(code || ""));
+    if (!door) {
+      pinFails.set(key, { n: (f && Date.now() - f.t < 10 * 60000 ? f.n : 0) + 1, t: Date.now() });
+      throw new Fail(400, "bad_request", "Deze code klopt niet of is al gebruikt. Vraag de manager om de nieuwste code.");
+    }
+    pinFails.delete(key);
+    const marge = typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
+    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Goedgekeurd", [GK.marge]: marge, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK.reden]: reden, [GK.reactie]: null } } });
+    return { ok: true, goedkeuring: { status: "Goedgekeurd", marge, door: "management" } };
   },
 
   adminGoedkeuring: async ({ id, besluit, reactie }, u) => {
