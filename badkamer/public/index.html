@@ -1559,7 +1559,7 @@ function pAdres(){const k=S.klant;splitAdres(k);setTimeout(()=>{pcMsg();if(k.pos
   ${k.afleverIdem?"":`<div class="form">${inp("klant.aflever","Afleveradres",{req:1,full:1,ph:"Straat, huisnummer, postcode, plaats"})}</div>`}</div>
   <div class="form"><div class="fld"><span class="lb">Type woning</span>${segc("klant.woningtype",[["Woning","Woning"],["Appartement","Appartement"]])}</div>
   <div class="fld"><span class="lb">Parkeren</span>${segc("klant.parkeren",[["Gratis parkeren","Gratis"],["Betaald parkeren","Betaald"]])}</div></div>
-  ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}">${segc("klant.lift",[["Ja","Met lift"],["Nee","Zonder lift"]]).replace('class="segc"','class="segc tall" aria-label="Is er een lift?"')}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div></div>`:""}
+  ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}">${segc("klant.lift",[["Ja","Met lift"],["Nee","Zonder lift"]]).replace('class="segc"','class="segc tall" aria-label="Is er een lift?"')}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div><span class="hint warn full" id="lift-warn"${liftWarn()?"":' style="display:none"'}>${LIFT_WARN}</span></div>`:""}
   ${k.parkeren==="Betaald parkeren"?`<div class="form sub">${inp("klant.parkeerkosten","Gemiddelde kosten parkeren",{req:1,ph:"Bijv. € 3 per uur"})}<span class="hint full">* Parkeerkosten worden doorberekend aan de klant.</span></div>`:""}
   <div class="block intern"><span class="block-t">Over de klant · intern</span>${chips("klant.medium",MEDIA)}</div>`}
 function pDeal(){const bad=warnFor==="deal"&&!S.deal;
@@ -1702,8 +1702,7 @@ function pPlanning(){const cur=S.plan.uitvoer.split(/\s*\/\s*/);
   <textarea class="in" id="f-intern" data-bind="plan.intern" placeholder="Bijv. klant twijfelt over kolomkast, bellen na meetafspraak." style="min-height:110px">${esc(S.plan.intern)}</textarea></div>`}
 function totalCard(t){return `<div class="total"><span class="k">Totaal incl. btw ${margeBtn(t)}</span><span class="v num" data-count="${t.tot}">${eur(t.tot)}</span>
   ${t.aan?`<div class="row"><span>Aanbetaling</span><b class="num">${eur(t.aan)}</b></div>`:""}
-  ${t.al?`<div class="row"><span>Al betaald in showroom</span><b class="num">${eur(t.al)}</b></div>`:""}
-  ${t.aan||t.al?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}</div>`}
+  ${t.aan?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}</div>`}
 /* Prijs voor de klant: alleen bij Toilet renovatie (die heeft nog geen pakketprijs). Badkamer rekent zelf: pakket + regels. */
 const prijsPad=i=>i===actiefIdx()?"klant.budget":`secties.${i<actiefIdx()?i:i-1}.budget`;
 function prijsBlok(){const L=alleSecties(),a=actiefIdx(),multi=L.length>1;
@@ -1716,19 +1715,19 @@ function delenLijst(){const L=alleSecties(),T=totalsAll();
 /* Korting andersom: de verkoper vult de eindprijs in die de klant betaalt, het formulier rekent de korting uit (per deel) */
 const brutoPrijs=t=>Math.round((t.pp+t.ups)*100)/100;
 function eindInp(t){const v=t.k>0?t.tot:"";
-  return `<div class="fld intern"><div class="fl always eurf"><input class="in" id="f-eind" type="number" inputmode="decimal" min="0" step="0.01" data-eind value="${esc(v)}" placeholder=" "><label for="f-eind">Eindprijs na korting${meerdereDelen()?" ("+esc(deelNaam({deal:S.deal},actiefIdx()))+")":""} <em>· optioneel</em></label></div><span class="hint" id="eind-h">${eindHint(t)}</span></div>`}
-function eindHint(t,te){const b=brutoPrijs(t);if(!(b>0))return "Vul eerst de prijs voor de klant in.";
+  return `<div class="fld intern"><div class="fl always eurf"><input class="in" id="f-eind" type="number" inputmode="decimal" min="0" step="0.01" data-eind value="${esc(v)}" placeholder=" "><label for="f-eind">Eindprijs${meerdereDelen()?" ("+esc(deelNaam({deal:S.deal},actiefIdx()))+")":""} <em>· optioneel</em></label></div><span class="hint" id="eind-h">${eindHint(t)}</span></div>`}
+function eindHint(t,te){const b=brutoPrijs(t);if(!(b>0))return dealCfg().model==="toilet"?"Vul eerst de prijs voor de klant in.":"Er is nog geen prijs: kies eerst een pakket.";
   if(te!=null&&te>b)return `Hoger dan de prijs zonder korting (${eur(b)}). Er wordt geen korting gegeven.`;
   return `Prijs zonder korting: ${eur(b)}. Vul in wat de klant betaalt; de korting rekent het formulier uit.`}
 function pBetaling(){const t=totals(),k=S.klant;
   if(meerdereDelen())return `${prijsBlok()}${delenLijst()}${totalCard(totalsAll())}
-  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?inp("pay.korting","Korting op "+deelNaam({deal:S.deal},actiefIdx()),{type:"number",num:1,euro:1,opt:1,cls:"intern",hint:"Korting geldt per deel. Open een ander deel met Wijzig om daar korting te geven."})+eindInp(totals()):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
+  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?eindInp(totals()):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
   return `${prijsBlok()}<div class="block"><span class="block-t">Opbouw</span><div class="lines">
     <div class="ln"><span>${esc(t.p?pFull(t.p):"Pakket")}</span><span class="num">${eur(t.pp)}</span></div>
     ${prijsRegels().map(l=>`<div class="ln"><span>${esc(l.label||(l.qty>1?l.qty+" × ":"")+l.u.naam)}</span><span class="num">${eur(l.sum)}</span></div>`).join("")}
     ${t.k?`<div class="ln disc"><span>Korting</span><span class="num">−${eur(t.k)}</span></div>`:""}</div></div>
   ${totalCard(t)}
-  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt."})}${margeOpen()?inp("pay.korting","Korting",{type:"number",num:1,euro:1,opt:1,cls:"intern"})+eindInp(t):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`}
+  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt."})}${margeOpen()?eindInp(t):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`}
 function pControle(){
   const k=S.klant,t=totals(),st=sanStats(),mC=missing("Concept"),mG=missing("Getekend");
   const sanVol=docModel().san.map(x=>`${x.label}: ${x.later?"kiest later":[x.naam||x.code||"gekozen",(x.aantal>1?x.aantal+"×":"")].filter(Boolean).join(" ")}${x.opm?" · "+x.opm:""}`);
@@ -2058,6 +2057,12 @@ function exportSig(c,r){
 /* ================= events ================= */
 // Prijsstap: na het verlaten van een veld totalen, voorstellen en delen opnieuw tonen (niet tijdens het typen)
 document.addEventListener("focusout",e=>{if(S.page==="betaling"&&e.target.matches?.("input[data-bind]")){clearTimeout(prijsT);prijsT=setTimeout(()=>{if(S.page==="betaling"&&!document.activeElement?.matches?.("input,textarea"))render()},120)}});
+/* Derde verdieping of hoger zonder lift: alleen een waarschuwing, geen automatische kosten */
+const LIFT_WARN="Bij een woning op de derde verdieping of hoger zonder lift kunnen extra kosten van toepassing zijn.";
+const VERD_WOORD={begane:0,parterre:0,eerste:1,tweede:2,derde:3,vierde:4,vijfde:5,zesde:6,zevende:7,achtste:8,negende:9,tiende:10};
+function verdiepingNr(v){v=String(v||"").toLowerCase();const d=v.match(/\d+/);if(d)return +d[0];const w=Object.keys(VERD_WOORD).find(x=>v.includes(x));return w?VERD_WOORD[w]:null}
+const liftWarn=()=>S.klant.woningtype==="Appartement"&&S.klant.lift==="Nee"&&(verdiepingNr(S.klant.verdieping)??0)>=3;
+document.addEventListener("input",e=>{if(e.target.dataset?.bind==="klant.verdieping")setTimeout(()=>{const w=$("#lift-warn");if(w)w.style.display=liftWarn()?"":"none"})});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
   if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;soft();return}
