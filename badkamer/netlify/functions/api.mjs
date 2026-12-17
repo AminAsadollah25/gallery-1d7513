@@ -24,15 +24,15 @@ const ORD_OPSLAG = "fldsobgilMgmYtf4k";
 const opslagVan = v => { const n = Math.round(Number(v) || 0); return n > 0 && n <= 50 ? n : 0; };
 // Goedkeuring bij een marge onder MIN_MARGE
 const GK = { status: "fldPh2hoNWj25e4CZ", marge: "fldZw5cPoH0mAxyoR", door: "fldd1qrripmYD4ipI", op: "fldXG6abccDsMUKD2", reactie: "fldYfSwgxFjcZtXUt", reden: "fld54kzLI9JV676mZ" };
-const MARGE_VELD = "fldNzctp3jsuKfwdJ", MIN_MARGE = 0.35;
+const MARGE_VELD = "fldNzctp3jsuKfwdJ", KORTING_VELD = "fldE4mhMCb9lhqYY2", MIN_MARGE = 0.35;
 const O = { verkoper: "fld6xoOuZha6Yexij", verkoperId: "fldPd1GRu4Kd2vjQS", status: "fldhkfLpjUt04onwS", exactId: "fld39NWuhp7DKmrus" };
 // Velden voor het beheer-dashboard (geen handtekening of formulierdata: die zijn groot)
 const ORD_ADMIN = [GK.status, GK.marge, GK.door, GK.op, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldZml0moCee9wDm4", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fld6xoOuZha6Yexij", "fldPd1GRu4Kd2vjQS", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fldKWzFZQJnjofO6z", "fldXZMwv3gWFbZUmv", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldZjfxnENfLIJpzG", "fldFIVEt6LnU38Rrm", "fldPv2MVjO8CGYNAx"];
 const REL_FIELDS = ["fldcuASIPQCUQei30", "fldhPuYjCpknPiYF5", "fldT8we6MEL43xbWY", "fldC0989e2hSnyG0q", "fldBbEI9mqzDExPbZ", "fld0V1vNSde0OdAxr", "fldsWFkhGBxRSpofv"];
 const ART_FIELDS = ["fldrHdHMKvcA6PX4I", "fldonc2CQ6CNu6UHI", "fldf6c1D4Ebqx4zdY", "fld66bhS7SRJYI39U", "fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod", "fldwGNsfp08cwG49X", "fldNnCssSRAIMsf2s",
   "fldNms45idhAUF0Io", "fld5fXIftmkG98ewX", "fldQjiD72IDUhxHO6", "fldhTaQuBGOBGlgb5", "fldO0wZTFrXeiw5ua"]; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
-const PAK_FIELDS = ["fldnG4eQgqAsOJagG", "fldetoKVHYvjNznUh", "fldHlGFEo1nqxCtEe", "fldnXAJnpqT1O64uW", "fldKI0TAQwQv4v6tK", "fld9XRHFtLPfh1m3Z", "fldjykmKI8oa8Npq6", "fldKNIzZpisWllX38", "fldDQa6SKW3D2F50k", "fldS6b5ve0WtMXNEs"];
-const UPG_FIELDS = ["fldRaFahswCddshXf", "fldAAC4Ezm2nJ0l63", "fldcq0UCLYpTog1fr", "fldmupd1lBOG6Qsej", "fldFDFgr1hAjBCFuj", "fldUiwjN9eW7eJTTP", "fldbaFO0qFczWU9Vl", "fldFyCNPwExbJG5qy", "fldIsPzOIRrO5sBoC"];
+const PAK_FIELDS = ["fldnG4eQgqAsOJagG", "fldetoKVHYvjNznUh", "fldHlGFEo1nqxCtEe", "fldnXAJnpqT1O64uW", "fldKI0TAQwQv4v6tK", "fld9XRHFtLPfh1m3Z", "fldjykmKI8oa8Npq6", "fldKNIzZpisWllX38", "fldDQa6SKW3D2F50k", "fldS6b5ve0WtMXNEs", "fld8NnCzMGqktU1jF"];
+const UPG_FIELDS = ["fldRaFahswCddshXf", "fldAAC4Ezm2nJ0l63", "fldcq0UCLYpTog1fr", "fldmupd1lBOG6Qsej", "fldFDFgr1hAjBCFuj", "fldUiwjN9eW7eJTTP", "fldbaFO0qFczWU9Vl", "fldFyCNPwExbJG5qy", "fldIsPzOIRrO5sBoC", "fld8VP4m7rrSVVx7B"];
 // Velden die het formulier in Badkamer orders mag schrijven
 const ORD_WRITE = new Set(["fld58xv4BZ5lPeouo", "fldB9O0Qxsr2gVHqX", "fldrgrJHxWSmosXbp", "fldiDBi7XYLCRW67e", "fldZzg4VXEmebQ5Ds", "fldhXK1WwQLKTOuYl", "fldrPAOHI5yTrlGhH", "fldZml0moCee9wDm4", "fldhkfLpjUt04onwS", "fld6xoOuZha6Yexij", "fldAI9KgGanil4f17", "fldzdF2SMp78jWJCC", "fldrI2vyYjR0uCEJw", "fldVaakhfS7FR5nIg", "fld4av3cWJCzsBFup", "fldZjfxnENfLIJpzG", "fldtjawfpDu2cE54a", "fldZYZ4FTwjynF6Lh", "fldvEDw2nDPaMpVWj", "fldycdxAzfuHVm9pu", "fldU9SPTvaZpm8JfL", "fldDszrRvki1F99dt", "fldUzk8Gz0wdOWuvW", "fldTYBXzLGSzeYTgk", "fldnash9dvP6cCBxv", "fldPv2MVjO8CGYNAx", "fldl0LEfTekP5Xomq", "fldrshouPbhAoWGvS", "fldKWzFZQJnjofO6z", "fldJ3VQsBPSW6ME8f", "fldX313TIfcL8H5KP", "fldE4mhMCb9lhqYY2", "fldYdNEpk7qan0wif", "fldEexHOijIkBVBK1", "fldSUEJeMM83KFVNc", "fldJwcYL3itv3lt8I", "fldzXsLlw4hq5IfQf", "fldPA13g3eKW09xA7", "fld37fz81UfoWYsb8", "fldLXVVNPpDnLghZO", "fldXZMwv3gWFbZUmv", "fldxWZWqgOxRXLNU5", "fldYLjfuFZ73YOo1n", "fldeYw0PvEml1JcJt", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fld54kzLI9JV676mZ"]);
 const ORD_READ = [GK.status, GK.marge, GK.door, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldPd1GRu4Kd2vjQS", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldlDVzaCDy9mCtQH", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fldXZMwv3gWFbZUmv", "fld6xoOuZha6Yexij", "fldeYw0PvEml1JcJt", "fldYLjfuFZ73YOo1n", "fld5t6II9cqH4Erpe", "fldZjfxnENfLIJpzG"];
@@ -282,15 +282,16 @@ const actions = {
       if (u.id) f[O.verkoperId] = u.id;
       f[ORD_OPSLAG] = u.opslag || 0;
     }
-    // Marge onder 35%: tekenen kan alleen met goedkeuring van een beheerder
-    const m = f[MARGE_VELD];
-    if (f[O.status] === "Getekend" && typeof m === "number" && m < MIN_MARGE) {
+    // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
+    // tekenen kan alleen met goedkeuring van een beheerder
+    const m = f[MARGE_VELD], mOk = typeof m === "number", korting = Number(f[KORTING_VELD]) || 0;
+    if (f[O.status] === "Getekend" && (mOk ? m < MIN_MARGE : korting > 0)) {
       const g = bestaand?.fields || {};
-      const alGoed = g[GK.status] === "Goedgekeurd" && typeof g[GK.marge] === "number" && m >= g[GK.marge] - 0.0005;
+      const alGoed = g[GK.status] === "Goedgekeurd" && typeof g[GK.marge] === "number" && (!mOk || m >= g[GK.marge] - 0.0005);
       if (!alGoed) {
         const door = totp ? await totpBeheerder(totp) : null;
         if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de beheerder klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van de beheerder nodig.");
-        Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: m, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
+        Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: mOk ? m : 0, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
       }
     }
     // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
