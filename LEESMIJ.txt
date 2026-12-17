@@ -1,0 +1,2 @@
+Alleen de bestanden van verkoop.expertgroepnederland.nl, gemaakt door .github/workflows/deploy-verkoop.yml.
+Niet hier wijzigen: komt van claude/magical-cannon-9u7hzz (96a4ccdfd7b94b5f0831b9f081af31184506dcdc).
