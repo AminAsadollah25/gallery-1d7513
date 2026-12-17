@@ -652,7 +652,13 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .gk .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#DDF2E4;color:var(--green);flex:none}
 .gk div{display:grid;gap:2px}.gk small{font-size:13px;color:var(--label2)}.gk-t{display:grid;gap:2px}
 .gk-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.gk-acts .of{color:var(--label3);font-size:13px}
-.gk .gk-acts{display:flex}.gk-wacht{display:flex!important;align-items:center;gap:14px}.gk-of{padding-top:10px;border-top:1px solid var(--hair)}
+.gk .gk-acts{display:flex}.otp{position:relative;display:inline-block;cursor:text}
+.otp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;padding:0;caret-color:transparent}
+.otp-b{display:flex!important;gap:8px}.otp-b i{width:44px;height:54px;border:1.5px solid var(--hair);border-radius:12px;background:var(--bg);display:grid;place-items:center;font:600 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal;color:var(--label);transition:border-color .15s,box-shadow .15s}
+.otp-b i:nth-child(3){margin-right:10px}.otp-b i.vol{border-color:var(--label3)}
+.otp:focus-within i.cur{border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.otp.fout i{border-color:var(--red)}.otp input:disabled+.otp-b{opacity:.6}
+@media (max-width:420px){.otp-b{gap:6px}.otp-b i{width:38px;height:48px;font-size:21px}.otp-b i:nth-child(3){margin-right:6px}}.gk-wacht{display:flex!important;align-items:center;gap:14px}.gk-of{padding-top:10px;border-top:1px solid var(--hair)}
 .gk-kies{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}@media (max-width:560px){.gk-kies{grid-template-columns:1fr}}
 .gk-kies button{display:grid;gap:2px;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--hair);background:var(--bg);color:var(--label);font:inherit;cursor:pointer}
 .gk-kies button[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 3px var(--ring)}
@@ -1333,23 +1339,24 @@ async function vraagGoedkeuring(){const reden=gkReden();if(!reden)return;
   catch(e){UI.gkErr=e.message||errText(e)}
   UI.gkBusy=false;render()}
 async function gkMetCode(){const code=UI.totp||"";
-  if(!/^\d{6}$/.test(code)){UI.gkErr="Vul de 6 cijfers van de code in.";render();setTimeout(()=>$("#gk-code")?.focus());return}
+  if(!/^\d{6}$/.test(code)){UI.gkErr="Vul de 6 cijfers van de code in.";UI.gkCodeFout=true;render();setTimeout(()=>$("#gk-code")?.focus());return}
   const reden=S.goedk?.status==="Aangevraagd"?(S.goedk.reden||"Goedgekeurd met code"):gkReden();if(!reden)return;
   const mC=missing("Concept");if(mC.length){UI.gkErr="Nog nodig: "+mC.map(m=>m[1]).join(", ");render();return}
-  UI.gkBusy="code";UI.gkErr=null;render();
+  UI.gkBusy="code";UI.gkErr=null;UI.gkCodeFout=false;render();
   try{const id=await gkConcept();const r=await api("goedkeuringCode",{id,code,reden});clearTimeout(gkTimer);gkTimer=null;
     S.goedk={status:"Goedgekeurd",marge:r?.goedkeuring?.marge??totalsAll().m.pct??0,reden,door:"management"};UI.totp="";UI.gkWijze=null;save()}
-  catch(e){UI.gkErr=e.message||errText(e);UI.totp=""}
-  UI.gkBusy=false;render()}
-const gkCodeVeld=()=>`<div class="gk-acts"><input class="in code6" id="gk-code" inputmode="numeric" maxlength="6" placeholder="6 cijfers" value="${esc(UI.totp||"")}" aria-label="Code van de manager" autocomplete="one-time-code">
-  <button class="btn primary sm" data-act="gkcode" ${UI.gkBusy?"disabled":""}>${UI.gkBusy==="code"?"Controleren…":"Goedkeuren met code"}</button></div>
-  <span class="hint">De manager vindt de code in zijn Authenticator-app. Een code werkt één keer en is 30 seconden geldig.</span>`;
+  catch(e){UI.gkErr=e.message||errText(e);UI.gkCodeFout=true;UI.totp=""}
+  UI.gkBusy=false;render();if(UI.gkCodeFout)setTimeout(()=>$("#gk-code")?.focus())}
+const otpVakjes=v=>[0,1,2,3,4,5].map(i=>`<i class="${i===Math.min(v.length,5)?"cur":""}${v[i]?" vol":""}">${v[i]||""}</i>`).join("");
+const gkCodeVeld=(lb)=>{const v=UI.totp||"";return `${lb?`<span class="lb">${lb}</span>`:""}<div class="gk-acts"><label class="otp${UI.gkErr&&UI.gkCodeFout?" fout":""}"><input id="gk-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" value="${esc(v)}" aria-label="Code van de manager, 6 cijfers" autocomplete="one-time-code" ${UI.gkBusy?"disabled":""}><span class="otp-b" aria-hidden="true">${otpVakjes(v)}</span></label>
+  <button class="btn primary" data-act="gkcode" ${UI.gkBusy?"disabled":""}>${UI.gkBusy==="code"?"Controleren…":"Goedkeuren"}</button></div>
+  <span class="hint">De manager vindt de code in zijn Authenticator-app. Een code werkt één keer en is 30 seconden geldig.</span>`};
 const gkFout=()=>UI.gkErr?`<span class="hint err" role="alert">${esc(UI.gkErr)}</span>`:"";
 function gkBlok(){const {nodig,geldig,g,onbekend}=goedkInfo();
   if(geldig)return `<div class="gk ok"><span class="ico">${ic("check")}</span><div><b>Goedgekeurd door het management</b><small>${g.reactie?esc(g.reactie):"De order kan worden geplaatst."}</small></div></div>`;
   if(!nodig)return "";
   if(g.status==="Aangevraagd")return `<div class="gk"><div class="gk-wacht"><span class="spin"></span><div><b>Aanvraag staat in het beheerpaneel</b><small>Zodra het management akkoord geeft, kun je de order plaatsen. Je kunt deze pagina ook sluiten en later via Mijn orders verder gaan.</small></div></div>
-    <div class="gk-of"><b>Of: heb je de code van de manager gekregen?</b><small>Bijvoorbeeld telefonisch. Vul hem hier in, dan kun je meteen verder.</small></div>${gkCodeVeld()}${gkFout()}</div>`;
+    <div class="gk-of"><b>Of: heb je de code van de manager gekregen?</b><small>Bijvoorbeeld telefonisch. Vul hem hier in, dan kun je meteen verder.</small></div>${gkCodeVeld("Code van de manager")}${gkFout()}</div>`;
   const w=UI.gkWijze,af=g.status==="Afgewezen";
   return `<div class="gk ${af?"af":""}${warnFor==="controle"?" bad":""}"><div class="gk-t"><b>${af?"Afgewezen door het management":"Goedkeuring van het management nodig"}</b>
     <small>${af?(g.reactie?esc(g.reactie)+" ":"")+"Pas de prijs aan of vraag opnieuw goedkeuring.":(onbekend?"Er is korting gegeven, maar de kostprijs is nog niet bekend.":"De marge ligt onder "+pct(MARGE_MIN)+".")+" Een order plaatsen of afdrukken kan pas na goedkeuring."}</small></div>
@@ -2087,7 +2094,7 @@ const liftWarn=()=>S.klant.woningtype==="Appartement"&&S.klant.lift==="Nee"&&(ve
 document.addEventListener("input",e=>{if(e.target.dataset?.bind==="klant.verdieping")setTimeout(()=>{const w=$("#lift-warn");if(w)w.style.display=liftWarn()?"":"none"})});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
-  if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;return}
+  if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;const bx=el.nextElementSibling;if(bx)bx.innerHTML=otpVakjes(UI.totp);el.parentElement.classList.remove("fout");if(UI.totp.length===6&&!UI.gkBusy)gkMetCode();return}
   if(el.id==="gk-reden"){UI.gkReden=el.value;return}
   if(el.dataset.m2){const k=el.dataset.m2,s=S.san[k];if(!s)return;const v=m2Num(el.value);
     if(el.dataset.f==="nodig")s.m2nodig=v;else{s.m2pak=v;s.m2exact=false}
