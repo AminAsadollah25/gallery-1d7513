@@ -1001,7 +1001,7 @@ function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,
   if(p.id==="klant"&&!emailOk(S.klant.email))m.push(["klant.email","Geldig e-mailadres"]);
   if(p.id==="adres"&&!S.klant.afleverIdem&&!S.klant.aflever.trim())m.push(["klant.aflever","Afleveradres"]);
   if(p.id==="adres"&&S.klant.woningtype==="Appartement"){if(!String(S.klant.verdieping||"").trim())m.push(["klant.verdieping","Verdieping"]);if(!S.klant.lift)m.push(["klant.lift","Lift"])}
-  if(p.id==="adres"&&S.klant.parkeren==="Betaald parkeren"&&!String(S.klant.parkeerkosten||"").trim())m.push(["klant.parkeerkosten","Kosten parkeren"]);
+  if(p.id==="adres"&&S.klant.parkeren==="Betaald parkeren"&&!parkOk(S.klant.parkeerkosten))m.push(["klant.parkeerkosten","Kosten parkeren"]);
   if(p.id==="opties"&&spotjesVraag()&&!S.plafond)m.push(["plafond","Vraag over verlaagd plafond"]);
   if(p.id==="opties")ovVan("opties").filter(o=>!ovNaam(o)).forEach(o=>m.push(["overig."+o.i+".naam","Overig: omschrijving"]));
   const md=dealCfg().model;
@@ -1035,7 +1035,7 @@ function missingDeel(status){
     if(!k.woningtype)m.push(["adres","Type woning"]);
     if(!k.parkeren)m.push(["adres","Parkeren"]);
     if(k.woningtype==="Appartement"&&(!String(k.verdieping||"").trim()||!k.lift))m.push(["adres","Verdieping en lift"]);
-    if(k.parkeren==="Betaald parkeren"&&!String(k.parkeerkosten||"").trim())m.push(["adres","Kosten parkeren"]);
+    if(k.parkeren==="Betaald parkeren"&&!parkOk(k.parkeerkosten))m.push(["adres","Parkeerkosten per uur"]);
     if(!String(S.plan.uitvoer||"").trim())m.push(["planning","Uitvoerperiode"]);
     if(spotjesVraag()&&!S.plafond)m.push(["opties","Vraag over verlaagd plafond"]);
     if(ovActief("opties")&&ovVan("opties").some(o=>!ovNaam(o)))m.push(["opties","Overig: omschrijving"]);
@@ -1179,7 +1179,7 @@ function orderFields(status){
   const sel=(id,v)=>{v?put(id,v):S.editId&&clr(id)};sel(ORD.woningtype,k.woningtype);sel(ORD.parkeren,k.parkeren);sel(ORD.medium,k.medium);sel(ORD.deal,d.deal);
   const num=(id,v)=>{v!=null&&v!==0?put(id,v):S.editId&&clr(id)};num(ORD.budget,alleSecties().filter(o=>dealCfg(o).model==="toilet").reduce((a,o)=>a+(Number(o.budget)||0),0)||null);
   const app=k.woningtype==="Appartement",bp=k.parkeren==="Betaald parkeren";
-  txt(ORD.verdieping,app?k.verdieping:"");sel(ORD.lift,app?k.lift:"");txt(ORD.parkeerkosten,bp?k.parkeerkosten:"");txt(ORD.extra,S.extra);txt(ORD.gemeente,k.gemeente);txt(ORD.provincie,k.provincie);
+  txt(ORD.verdieping,app?k.verdieping:"");sel(ORD.lift,app?k.lift:"");txt(ORD.parkeerkosten,bp?parkTxt(k.parkeerkosten):"");txt(ORD.extra,S.extra);txt(ORD.gemeente,k.gemeente);txt(ORD.provincie,k.provincie);
   f[ORD.toilet]=D.some(x=>x.toilet);f[ORD.bad]=D.some(x=>x.bad);
   const pk=[...new Set(D.map(x=>x.pakket?.id).filter(Boolean))];pk.length?put(ORD.pakket,pk):S.editId&&(f[ORD.pakket]=[]);
   // Meerdere delen: per deel de deal en het bedrag, zodat Exact één regel per deel krijgt
@@ -1385,7 +1385,7 @@ function contractHtml(d){const k=d.klant,D=delenVan(d),multi=D.length>1,regel=(a
     <dt>Naam</dt><dd>${esc(k.naam)}</dd><dt>Adres</dt><dd>${esc(k.adres)}, ${esc(k.postcode)} ${esc(k.plaats)}</dd>
     <dt>Telefoon</dt><dd>${esc([k.tel1,k.tel2].filter(Boolean).join(" / "))}</dd><dt>E-mail</dt><dd>${esc(k.email)}</dd>
     ${k.afleverIdem?"":`<dt>Afleveradres</dt><dd>${esc(k.aflever)}</dd>`}<dt>${multi?"Delen":"Deal"}</dt><dd>${esc(D.map(x=>x.deal).join(" + "))}</dd>
-    ${woning?`<dt>Woning</dt><dd>${woning}</dd>`:""}${k.parkeren?`<dt>Parkeren</dt><dd>${esc(k.parkeren)}${k.parkeren==="Betaald parkeren"&&k.parkeerkosten?` (${esc(k.parkeerkosten)}, wordt doorberekend aan de klant)`:""}</dd>`:""}
+    ${woning?`<dt>Woning</dt><dd>${woning}</dd>`:""}${k.parkeren?`<dt>Parkeren</dt><dd>${esc(k.parkeren)}${k.parkeren==="Betaald parkeren"&&k.parkeerkosten?` (${esc(parkTxt(k.parkeerkosten))}, wordt doorberekend aan de klant)`:""}</dd>`:""}
     ${d.plan.uitvoer?`<dt>Uitvoering</dt><dd>${esc(d.plan.uitvoer)}</dd>`:""}</dl></section>
   ${D.map((x,i)=>`<section><h3>${multi?esc(deelNaam(x,i)):"Werkzaamheden en opties"}</h3>${lijst(deelRegels(x))}
     ${x.san.length?`<h4>Sanitair en tegels</h4>${lijst(deelSan(x))}`:""}${x.richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}</section>`).join("")}
@@ -1428,7 +1428,7 @@ function buildPdf(doc,nr,sig,status){
   const kv=(rows,x)=>{let yy=y0;rows.filter(r=>r[1]).forEach(([a,b])=>{txt(a,x,yy,{size:8.5,c:muted});const ls=pdf.splitTextToSize(pdfText(b),colW-28);pdf.setFont("helvetica","normal");pdf.setFontSize(10);color(ink);pdf.text(ls,x+28,yy);yy+=Math.max(1,ls.length)*4.3+1.2});return yy};
   const y1=kv([["Naam",k.naam],["Adres",k.adres],["Postcode",[k.postcode,k.plaats].filter(Boolean).join("  ")],["Telefoon",[k.tel1,k.tel2].filter(Boolean).join(" / ")],["E-mail",k.email],["ID-nummer",k.idnr],["Afleveradres",k.afleverIdem?"Idem":k.aflever]],M);
   const D=delenVan(doc),multi=D.length>1;
-  const y2=kv([[multi?"Delen":"Deal",D.map(x=>x.deal).join(" + ")],["Pakket",D.map(x=>x.pakket?.naam).filter(Boolean).join(" / ")],["Woning",[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+k.verdieping:"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ")],["Parkeren",k.parkeren?k.parkeren+(k.parkeren==="Betaald parkeren"&&k.parkeerkosten?" ("+k.parkeerkosten+", wordt doorberekend aan de klant)":""):""],["Uitvoering",doc.plan.uitvoer]],M+CW/2+4);
+  const y2=kv([[multi?"Delen":"Deal",D.map(x=>x.deal).join(" + ")],["Pakket",D.map(x=>x.pakket?.naam).filter(Boolean).join(" / ")],["Woning",[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+k.verdieping:"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ")],["Parkeren",k.parkeren?k.parkeren+(k.parkeren==="Betaald parkeren"&&k.parkeerkosten?" ("+parkTxt(k.parkeerkosten)+", wordt doorberekend aan de klant)":""):""],["Uitvoering",doc.plan.uitvoer]],M+CW/2+4);
   y=Math.max(y1,y2);
   // per deel: inhoud en aantallen, geen prijzen per regel (de klant ziet alleen het bedrag per deel en het totaal)
   const row=(a,b,o={})=>{const ls=pdf.splitTextToSize(pdfText(a),CW-40);ensure(ls.length*4.4+2);pdf.setFont("helvetica",o.b?"bold":"normal");pdf.setFontSize(10);color(o.c||ink);pdf.text(ls,M,y);txt(b,W-M,y,{b:o.b,c:o.c2||o.c||ink,align:"right"});y+=ls.length*4.4+1.6};
@@ -1508,12 +1508,15 @@ const initials=s=>String(s||"?").replace(/^(fam\.?|familie)\s+/i,"").split(/\s+/
 
 /* ================= field builders ================= */
 function isBad(path){const p=curPage();return !!p&&warnFor===p.id&&pageMissing(p).some(([x])=>x===path)}
+// Parkeerkosten zijn een bedrag per uur; oudere vrije tekst blijft zoals hij is
+const parkOk=v=>{const m=String(v||"").match(/^\s*€?\s*(\d+(?:[.,]\d{1,2})?)(?:\s*per uur)?\s*$/i);return !!m&&Number(m[1].replace(",","."))>0};
+const parkTxt=v=>parkOk(v)?eurC(Number(String(v).match(/\d+(?:[.,]\d+)?/)[0].replace(",",".")))+" per uur":String(v||"");
 function inp(path,label,o={}){
   const bad=isBad(path),id="f-"+path,v=getPath(S,path)??"";
   const lab=`${label}${o.req?" <b>*</b>":""}${o.opt?" <em>· optioneel</em>":""}`;
-  const attrs=`id="${id}" type="${o.type||"text"}" data-bind="${path}" ${o.num?"data-num":""} ${o.fmt?`data-fmt="${o.fmt}"`:""} value="${esc(v)}" ${o.ac?`autocomplete="${o.ac}"`:""} ${o.type==="number"?'inputmode="numeric" min="0"':""}`;
-  const warn=o.fmt==="pc"&&v&&!pcOk(v)?"Controleer de postcode, bijv. 1234 AB":"";
-  const msg=bad?`<span class="err">Nog niet ingevuld</span>`:warn?`<span class="err" style="color:var(--orange)">${warn}</span>`:o.hint?`<span class="hint">${o.hint}</span>`:"";
+  const attrs=`id="${id}" type="${o.type||"text"}" data-bind="${path}" ${o.num?"data-num":""} ${o.fmt?`data-fmt="${o.fmt}"`:""} value="${esc(v)}" ${o.ac?`autocomplete="${o.ac}"`:""} ${o.type==="number"?'inputmode="numeric" min="0"':""} ${o.dec?'inputmode="decimal"':""}`;
+  const warn=o.fmt==="pc"&&v&&!pcOk(v)?"Controleer de postcode, bijv. 1234 AB":o.dec&&v&&!parkOk(v)?"Vul alleen het bedrag per uur in, bijv. 3,50":"";
+  const msg=bad&&!(o.dec&&warn)?`<span class="err">Nog niet ingevuld</span>`:warn?`<span class="err" style="color:var(--orange)">${warn}</span>`:o.hint?`<span class="hint">${o.hint}</span>`:"";
   const cls=`fld ${o.full?"full":""} ${bad?"bad":""} ${o.cls||""}`;
   const always=o.type==="date"||o.euro;
   return `<div class="${cls}"><div class="fl ${always?"always":""} ${o.euro?"eurf":""}"><input class="in" ${attrs} placeholder=" "><label for="${id}">${lab}</label></div>${msg}</div>`;
@@ -1595,7 +1598,7 @@ function pAdres(){const k=S.klant;splitAdres(k);setTimeout(()=>{pcMsg();if(k.pos
   <div class="form"><div class="fld"><span class="lb">Type woning</span>${segc("klant.woningtype",[["Woning","Woning"],["Appartement","Appartement"]])}</div>
   <div class="fld"><span class="lb">Parkeren</span>${segc("klant.parkeren",[["Gratis parkeren","Gratis"],["Betaald parkeren","Betaald"]])}</div></div>
   ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}">${segc("klant.lift",[["Ja","Met lift"],["Nee","Zonder lift"]]).replace('class="segc"','class="segc tall" aria-label="Is er een lift?"')}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div><span class="hint warn full" id="lift-warn"${liftWarn()?"":' style="display:none"'}>${LIFT_WARN}</span></div>`:""}
-  ${k.parkeren==="Betaald parkeren"?`<div class="form sub">${inp("klant.parkeerkosten","Gemiddelde kosten parkeren",{req:1,ph:"Bijv. € 3 per uur"})}<span class="hint full">* Parkeerkosten worden doorberekend aan de klant.</span></div>`:""}
+  ${k.parkeren==="Betaald parkeren"?`<div class="form sub">${inp("klant.parkeerkosten","Parkeerkosten per uur (€)",{req:1,dec:1,ph:"Bijv. 3,50"})}<span class="hint full">* Parkeerkosten worden doorberekend aan de klant.</span></div>`:""}
   <div class="block intern"><span class="block-t">Over de klant · intern</span>${chips("klant.medium",MEDIA)}</div>`}
 function pDeal(){const bad=warnFor==="deal"&&!S.deal;
   return `<div class="opts three">${DEALS.map(([d,s])=>opt(`data-deal="${esc(d)}"`,S.deal===d,ic(DEAL_IC[d]),esc(d),esc(s))).join("")}</div>${bad?'<span class="err">Kies een soort deal om verder te gaan</span>':""}`}
@@ -2339,7 +2342,7 @@ function bDash(){
     ${[[ADM.orders.filter(o=>o.gk==="Aangevraagd"&&o.status==="Concept").length,"Wacht op goedkeuring","err"],[fout.length,"Exact gaf een fout","err"],[wacht.length,"Wacht op ordernummer uit Exact",""],[geenPdf.length,"Ordernummer, maar nog geen PDF bij de order",""],[later.length,"Klant kiest nog onderdelen later",""]].map(([n,t,c])=>`<button class="arow ${n&&c?c:""}" data-act="bordersfilter" data-f="${esc(t)}" ${n?"":"disabled"}><b class="num">${n}</b><span>${t}</span></button>`).join("")}</div></div>`;
   const wachtGk=ADM.orders.filter(o=>o.gk==="Aangevraagd"&&o.status==="Concept");
   const gkLijst=wachtGk.length?`<div class="cbox gkbox"><div class="ch-head"><b>Goedkeuring nodig (${wachtGk.length})</b><span>Marge onder 35%. De verkoper kan pas plaatsen na jouw akkoord.</span></div>
-    ${wachtGk.map(o=>`<div class="gkrow"><div class="gkr-t"><b>${esc(o.naam||"Zonder naam")}</b><span>${esc(sellerName(o))} · ${eur(o.tot)} · marge <span class="mdot" data-lvl="${mLvl(o.marge)}"></span>${o.marge==null?"—":pct(o.marge)}</span>${o.gkReden?`<small>“${esc(o.gkReden)}”</small>`:""}${gkHistBlok(o)}</div>
+    ${wachtGk.map(o=>`<div class="gkrow"><div class="gkr-t"><b>${esc(o.naam||"Zonder naam")}</b><span>${o.plaats?esc(o.plaats)+" · ":""}${esc(sellerName(o))} · ${eur(o.tot)} · marge <span class="mdot" data-lvl="${mLvl(o.marge)}"></span>${o.marge==null?"—":pct(o.marge)}</span>${o.gkReden?`<small>“${esc(o.gkReden)}”</small>`:""}${gkHistBlok(o)}</div>
       <div class="gkr-a"><button class="btn sm primary" data-gk="Goedgekeurd" data-gkid="${o.id}">Goedkeuren</button><button class="btn sm ghost danger" data-gk="Afgewezen" data-gkid="${o.id}">Afwijzen</button></div></div>`).join("")}</div>`:"";
   return `${gkLijst}${perChips()}
     <div class="kpis">${kpi("Omzet getekend",eur(st.som),`${st.n} order${st.n===1?"":"s"}`)}${kpi("Gemiddelde order",st.n?eur(st.gem):"—","incl. btw")}
