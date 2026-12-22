@@ -1715,17 +1715,35 @@ function runProdSearch(key,q,type){
       const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&(type?[type]:["Sanitair","Tegels"]).includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),merk:merkUitTekst(cell(r,ART.oms)),groep:cell(r,ART.groep),
         prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
         m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):m2UitTekst(cell(r,ART.opm)+"\n"+cell(r,ART.extra)),zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
-      psearch[key]={state:"done",items,toon:8};
+      psearch[key]={state:"done",items,toon:8,q};
     }catch(err){if(pseq[key]!==seq)return;psearch[key]={state:"error",items:[],err:errText(err)}}
     renderSug(key)},300);
 }
+/* Past een artikel bij het onderdeel? Exact kent alleen de groep Sanitair/Tegels, dus op woorden in de omschrijving.
+   [wel, niet]. Wat niet past wordt niet weggegooid, maar staat achter "Andere artikelen". */
+const PAST={
+  badmeubel:[/meubel|onderkast/i],wastafel:[/wastafel|wasblad|waskom/i,/kraan|waste|plug|sifon|onderkast|meubel/i],
+  kraan:[/kraan/i,/bad(meng)?kraan|badthermo|baddouche|douche|fontein|stop|aftap|sleutel|verleng/i],clickwaste:[/waste|\bplug\b/i],
+  spiegel:[/spiegel/i],kolomkast:[/kolomkast|hoge kast/i],
+  inloopdouche:[/inloop|zijwand|douchewand|walk.?in|stabilisatie|glaswand|glaskoppeling/i],douchecabine:[/cabine|nisdeur|schuifdeur|douchedeur|draaideur|pendeldeur|zijpaneel|zijwand/i],
+  doucheset:[/regendouche|doucheset|showerset|hoofddouche|handdouche|douche-?arm|glijstang|opbouwset|thermostaatset|douchethermo|doucherek/i,/bad(meng)?kraan|baddouche|buitendouche/i],
+  douchegoot:[/douchegoot|rooster|douchebak|doucheplaat|drain/i],radiator:[/radiator|BEL8|BELRAD|handdoekdroger/i],sunshower:[/sunshower/i],
+  bad:[/\bbad\b|ligbad|inbouwbad|badkuip|whirlpool/i,/kraan|thermo|greep|mat\b/i],badkraan:[/bad(meng)?kraan|badthermo|baduitloop|baddouche/i],
+  onderblok:[/reservoir|\bUP ?\d{3}|duofix|bedieningsp|WC-element/i],toiletset:[/\bwc\b|closet|toilet(?!rol)|zitting/i,/borstel|rolhouder|fontein/i],
+  fontein:[/fontein/i,/kraan|sifon|kast/i],fonteinkraan:[/fonteinkraan|toiletkraan|fontein.*kraan/i],fonteinsifon:[/sifon/i],fonteinkast:[/fontein.*(kast|meubel)|fonteinkast/i],
+  bidet:[/bidet|sproeier/i]};
+// Treffers die bij het onderdeel horen; een gezocht artikelnummer of zoekcode telt altijd mee
+function pastBij(key,items,q){const r=PAST[tegelType(key)];if(!r)return items;const nr=String(q||"").trim().toLowerCase();
+  return items.filter(p=>{const t=p.oms+" "+p.extra;return (r[0].test(t)&&!(r[1]&&r[1].test(t)))||(/\d{3}/.test(nr)&&[p.code,p.zoek,p.barcode].some(v=>v.toLowerCase().startsWith(nr)))})}
 function sugHtml(key){const ps=psearch[key];if(!ps||ps.state==="idle")return "";
   if(ps.state==="loading"&&!ps.items.length)return '<span class="hint">Zoeken in artikelen…</span>';
   if(ps.state==="error")return `<span class="hint">${esc(ps.err)}</span>`;
   if(!ps.items.length)return '<span class="hint">Niet gevonden in de artikelen uit Exact. Het ingetypte nummer wordt gebruikt.</span>';
-  const n=ps.toon||8,meer=ps.items.length-n;
-  return `<span class="sug-n">${ps.items.length>=100?"100+":ps.items.length} resultaten</span><div class="sug-l">${ps.items.slice(0,n).map(p=>`<button type="button" data-prod="${key}" data-pid="${p.id}"><b>${esc(p.oms||p.code)}</b><span>${esc([p.groep,p.zoek,p.extra.split("\n")[0]].filter(Boolean).join(" · ").slice(0,90))}${dealCfg().model==="materiaal"?" · "+(p.prijs?eurC(p.prijs):"geen prijs"):""}</span><span class="mono">${esc(p.code)}</span></button>`).join("")}</div>
-  ${meer>0?`<button type="button" class="sug-meer" data-sugmeer="${key}">Meer resultaten (${meer})</button>`:""}`}
+  const past=pastBij(key,ps.items,ps.q),ander=past.length&&!ps.alles?ps.items.length-past.length:0;
+  const lijst=!past.length?ps.items:ps.alles?past.concat(ps.items.filter(p=>!past.includes(p))):past;
+  const n=ps.toon||8,meer=lijst.length-n;
+  return `<span class="sug-n">${ps.items.length>=100&&!ander?"100+ resultaten":lijst.length+(lijst.length===1?" resultaat":" resultaten")}</span><div class="sug-l">${lijst.slice(0,n).map(p=>`<button type="button" data-prod="${key}" data-pid="${p.id}"><b>${esc(p.oms||p.code)}</b><span>${esc([p.groep,p.zoek,p.extra.split("\n")[0]].filter(Boolean).join(" · ").slice(0,90))}${dealCfg().model==="materiaal"?" · "+(p.prijs?eurC(p.prijs):"geen prijs"):""}</span><span class="mono">${esc(p.code)}</span></button>`).join("")}</div>
+  ${meer>0?`<button type="button" class="sug-meer" data-sugmeer="${key}">Meer resultaten (${meer})</button>`:""}${ander?`<button type="button" class="sug-meer" data-sugalles="${key}">Andere artikelen tonen (${ander})</button>`:""}`}
 // Gegevens van het gekozen artikel uit Exact, zodat de verkoper ziet wat hij kiest
 const EENHEID={piece:"stuk",pieces:"stuks",box:"doos",pack:"pak",package:"pak",set:"set",meter:"meter",m:"meter",m2:"m²",sqm:"m²",hour:"uur",liter:"liter",kg:"kg"};
 const eenheidNl=x=>EENHEID[String(x||"").trim().toLowerCase()]||x||"";
@@ -2230,6 +2248,7 @@ document.addEventListener("click",e=>{
   if(d.san){const s=S.san[d.san]||(S.san[d.san]={});s.mode=s.mode===d.v?"":d.v;if(s.mode==="weet"&&!s.aantal)s.aantal=1;if(s.mode==="later"&&!levOf(s.lev))s.lev=levAdvies(d.san);save();render();return}
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
   if(d.sanq){const s=S.san[d.sanq];s.aantal=Math.max(1,(s.aantal||1)+Number(d.d));save();render();return}
+  if(d.sugalles){const ps=psearch[d.sugalles];if(ps){ps.alles=true;ps.toon=(ps.toon||8)+8;renderSug(d.sugalles)}return}
   if(d.sugmeer){const ps=psearch[d.sugmeer];if(ps){ps.toon=(ps.toon||8)+20;renderSug(d.sugmeer)}return}
   if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.merk=p.merk||"";s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.m2pak=p.m2pak||null;s.m2exact=!!p.m2pak;m2Pakken(s);s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
   if(d.allnvt){d.allnvt.split(",").forEach(k=>{const g=SAN[k];if(!g||(g.when&&!g.when(S)))return;g.items.forEach(([key])=>{const s=S.san[key]||(S.san[key]={});if(!s.mode)s.mode="nvt"})});save();render();return}
