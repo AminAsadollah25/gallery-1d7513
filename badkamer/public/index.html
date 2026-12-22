@@ -789,7 +789,7 @@ const pcOk=v=>!v||/^\d{4} [A-Z]{2}$/.test(v);
 const telDigits=v=>String(v||"").replace(/\D/g,"");
 
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
-  klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
+  klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",aflPostcode:"",aflHuisnr:"",aflStraat:"",aflPlaats:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
   extra:"",plafond:"",opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
@@ -862,7 +862,8 @@ const BTW_FACTOR=1.21,r2=n=>Math.round(n*100)/100;
 function exactPrijs(code){const e=data.exact?.[String(code||"").trim()];return e&&e.prijs>0?{prijs:r2(e.prijs*BTW_FACTOR),kost:e.kost>0?r2(e.kost*BTW_FACTOR):null}:null}
 const eurC=n=>new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2}).format(n||0);
 const nlNum=n=>String(Math.round((n||0)*10)/10).replace(".",",");
-const uitvoerTxt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||""))?nlDate(v):String(v||"");
+const isDatum=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||""));
+const uitvoerTxt=v=>isDatum(v)?nlDate(v):String(v||"");
 const upgVoorDeal=u=>(u.deals&&u.deals.length?u.deals:["Badkamer renovatie","Badkamer realisatie"]).includes(S.deal||"Badkamer renovatie");
 const isAbc=p=>!!p&&(p.deal||"Badkamer")==="Badkamer";
 function vloerCalc(){const v=S.vloer||{},pak=data.pak.find(x=>x.id===v.pak&&x.deal==="Tegelvloer")||null,m2=Number(v.m2)||0,
@@ -976,7 +977,7 @@ const ALL_PAGES=[
   {id:"opties",phase:2,title:"Upgrades en extra's",t2:"Maak de badkamer compleet.",view:pOpties},
   {id:"sanitair",phase:3,title:"Sanitair",t2:"Al gekozen, of kiest de klant later?",view:()=>pSan(["meubel","douche","bad","toilet","toiletRen"])},
   {id:"tegels",phase:3,title:"Tegels",t2:"En welke voegkleur?",view:()=>pSan(["tegels"])},
-  {id:"planning",phase:4,title:"Planning",t2:"Wanneer, en wat is afgesproken?",view:pPlanning,req:[["plan.uitvoer","Uitvoerperiode"]]},
+  {id:"planning",phase:4,title:"Planning",t2:"Wanneer, en wat is afgesproken?",view:pPlanning,req:[["plan.uitvoer","Uitvoerdatum"]]},
   {id:"betaling",phase:5,title:"Prijs en aanbetaling",t2:"Alles op een rij.",view:pBetaling},
   {id:"controle",phase:5,title:"Controleren en tekenen",t2:"De laatste stap.",view:pControle}
 ];
@@ -998,8 +999,9 @@ function sanMissing(keys){const m=[];
     if(dealCfg().model==="materiaal"&&!(o.prijs>0))m.push(["san.ov-"+o.id,"Overig: prijs"])}));
   return m}
 function pageMissing(p){const m=(p.req||[]).filter(([path])=>{const v=getPath(S,path);return v==null||String(v).trim()===""});
+  if(p.id==="planning"&&S.plan.uitvoer&&!isDatum(S.plan.uitvoer))m.push(["plan.uitvoer","Uitvoerdatum"]);
   if(p.id==="klant"&&!emailOk(S.klant.email))m.push(["klant.email","Geldig e-mailadres"]);
-  if(p.id==="adres"&&!S.klant.afleverIdem&&!S.klant.aflever.trim())m.push(["klant.aflever","Afleveradres"]);
+  if(p.id==="adres"&&!S.klant.afleverIdem)[["aflPostcode","Postcode afleveradres"],["aflHuisnr","Huisnummer afleveradres"],["aflStraat","Straat afleveradres"],["aflPlaats","Woonplaats afleveradres"]].forEach(([f,l])=>{if(!String(S.klant[f]||"").trim())m.push(["klant."+f,l])});
   if(p.id==="adres"&&S.klant.woningtype==="Appartement"){if(!String(S.klant.verdieping||"").trim())m.push(["klant.verdieping","Verdieping"]);if(!S.klant.lift)m.push(["klant.lift","Lift"])}
   if(p.id==="adres"&&S.klant.parkeren==="Betaald parkeren"&&!parkOk(S.klant.parkeerkosten))m.push(["klant.parkeerkosten","Kosten parkeren"]);
   if(p.id==="opties"&&spotjesVraag()&&!S.plafond)m.push(["plafond","Vraag over verlaagd plafond"]);
@@ -1036,10 +1038,10 @@ function missingDeel(status){
     if(!k.parkeren)m.push(["adres","Parkeren"]);
     if(k.woningtype==="Appartement"&&(!String(k.verdieping||"").trim()||!k.lift))m.push(["adres","Verdieping en lift"]);
     if(k.parkeren==="Betaald parkeren"&&!parkOk(k.parkeerkosten))m.push(["adres","Parkeerkosten per uur"]);
-    if(!String(S.plan.uitvoer||"").trim())m.push(["planning","Uitvoerperiode"]);
+    if(!isDatum(S.plan.uitvoer))m.push(["planning","Uitvoerdatum"]);
     if(spotjesVraag()&&!S.plafond)m.push(["opties","Vraag over verlaagd plafond"]);
     if(ovActief("opties")&&ovVan("opties").some(o=>!ovNaam(o)))m.push(["opties","Overig: omschrijving"]);
-    if(!k.afleverIdem&&!k.aflever.trim())m.push(["adres","Afleveradres"]);
+    if(!k.afleverIdem&&![k.aflPostcode,k.aflHuisnr,k.aflStraat,k.aflPlaats].every(v=>String(v||"").trim()))m.push(["adres","Afleveradres"]);
     if(!S.deal)m.push(["deal","Soort deal"]);
     const md=dealCfg().model;
     if(md==="toilet"&&!(k.budget>0))m.push(["betaling","Prijs voor de klant"]);
@@ -1514,7 +1516,7 @@ const parkTxt=v=>parkOk(v)?eurC(Number(String(v).match(/\d+(?:[.,]\d+)?/)[0].rep
 function inp(path,label,o={}){
   const bad=isBad(path),id="f-"+path,v=getPath(S,path)??"";
   const lab=`${label}${o.req?" <b>*</b>":""}${o.opt?" <em>· optioneel</em>":""}`;
-  const attrs=`id="${id}" type="${o.type||"text"}" data-bind="${path}" ${o.num?"data-num":""} ${o.fmt?`data-fmt="${o.fmt}"`:""} value="${esc(v)}" ${o.ac?`autocomplete="${o.ac}"`:""} ${o.type==="number"?'inputmode="numeric" min="0"':""} ${o.dec?'inputmode="decimal"':""}`;
+  const attrs=`id="${id}" type="${o.type||"text"}" data-bind="${path}" ${o.num?"data-num":""} ${o.fmt?`data-fmt="${o.fmt}"`:""} value="${esc(v)}" ${o.min?`min="${o.min}"`:""} ${o.ac?`autocomplete="${o.ac}"`:""} ${o.type==="number"?'inputmode="numeric" min="0"':""} ${o.dec?'inputmode="decimal"':""}`;
   const warn=o.fmt==="pc"&&v&&!pcOk(v)?"Controleer de postcode, bijv. 1234 AB":o.dec&&v&&!parkOk(v)?"Vul alleen het bedrag per uur in, bijv. 3,50":"";
   const msg=bad&&!(o.dec&&warn)?`<span class="err">Nog niet ingevuld</span>`:warn?`<span class="err" style="color:var(--orange)">${warn}</span>`:o.hint?`<span class="hint">${o.hint}</span>`:"";
   const cls=`fld ${o.full?"full":""} ${bad?"bad":""} ${o.cls||""}`;
@@ -1550,51 +1552,68 @@ function pKlant(){
 /* Adres: postcode + huisnummer → straat en plaats via PDOK (Kadaster, gratis en openbaar) */
 function splitAdres(k){if(!k.straat&&!k.huisnr&&k.adres){const m=String(k.adres).trim().match(/^(.*?)\s+(\d+\s*[a-zA-Z]?(?:[\s\-\/]*\w+)?)$/);if(m){k.straat=m[1];k.huisnr=m[2].replace(/\s+/g,"")}else k.straat=k.adres}}
 const adresUit=k=>[String(k.straat||"").trim(),String(k.huisnr||"").trim()].filter(Boolean).join(" ");
-// Webshop-stijl: postcode → straat en plaats meteen, en een lijst met huisnummers om te kiezen
-let pcTimer=null,pcSeq=0,pcState={key:"",state:"idle"},pcLijst={pc:"",items:[]};
+// Webshop-stijl: postcode → straat en plaats meteen, en een lijst met huisnummers om te kiezen.
+// Werkt voor het woonadres ("klant") en het afleveradres ("afl").
+const ADR={klant:{pc:"postcode",hn:"huisnr",straat:"straat",plaats:"plaats",msg:"pcmsg",lijst:"pclist"},
+  afl:{pc:"aflPostcode",hn:"aflHuisnr",straat:"aflStraat",plaats:"aflPlaats",msg:"aflmsg",lijst:"afllist"}};
+const pcNieuw=()=>({timer:null,seq:0,state:"idle",pc:"",items:[]});
+const PC={klant:pcNieuw(),afl:pcNieuw()};
 const hnStr=d=>String(d.huisnummer)+(d.huisletter||"")+(d.huisnummertoevoeging?"-"+d.huisnummertoevoeging:"");
 const hnNorm=v=>String(v||"").toUpperCase().replace(/[\s-]/g,"");
-function zetAdres(d){const k=S.klant;Object.assign(k,{straat:d.straatnaam,plaats:d.woonplaatsnaam,gemeente:d.gemeentenaam||"",provincie:d.provincienaam||""});
-  if(d.huisnummer!=null)k.huisnr=hnStr(d);k.adres=adresUit(k);save();
-  ["straat","plaats","huisnr"].forEach(f=>{const el=document.getElementById("f-klant."+f);if(el&&document.activeElement!==el){el.value=k[f]||"";el.closest(".fld")?.classList.remove("bad");el.closest(".fld")?.querySelector(".err")?.remove()}})}
-function zoekAdres(){clearTimeout(pcTimer);const k=S.klant,pc=String(k.postcode||"").replace(/\s/g,"").toUpperCase();
-  if(!/^\d{4}[A-Z]{2}$/.test(pc)){pcState={key:"",state:"idle"};pcLijst={pc:"",items:[]};pcMsg();return}
-  if(pcLijst.pc===pc){kiesUitLijst();return}
-  pcState={key:pc,state:"zoekt"};pcMsg();
-  pcTimer=setTimeout(async()=>{const seq=++pcSeq;
+const pcKort=v=>String(v||"").replace(/\s/g,"").toUpperCase();
+const aflUit=k=>[[k.aflStraat,k.aflHuisnr],[k.aflPostcode,k.aflPlaats]].map(x=>x.map(v=>String(v||"").trim()).filter(Boolean).join(" ")).filter(Boolean).join(", ");
+// Afleveradres uit oudere orders (één regel tekst) over de losse velden verdelen
+function splitAfl(k){if(!k.aflever||k.aflStraat||k.aflPostcode||k.aflHuisnr||k.aflPlaats)return;
+  const m=String(k.aflever).trim().match(/^(.*?)\s+(\d+\s*[a-zA-Z]?(?:-\w+)?)\s*,?\s+(\d{4}\s?[a-zA-Z]{2})\s*,?\s+(.+)$/);
+  if(m)Object.assign(k,{aflStraat:m[1],aflHuisnr:m[2].replace(/\s+/g,""),aflPostcode:fmtPc(m[3]),aflPlaats:m[4]})}
+function zetAdres(w,d){const k=S.klant,A=ADR[w];k[A.straat]=d.straatnaam;k[A.plaats]=d.woonplaatsnaam;
+  if(d.huisnummer!=null)k[A.hn]=hnStr(d);
+  if(w==="klant"){k.gemeente=d.gemeentenaam||"";k.provincie=d.provincienaam||"";k.adres=adresUit(k)}else k.aflever=aflUit(k);
+  save();
+  [A.straat,A.plaats,A.hn].forEach(f=>{const el=document.getElementById("f-klant."+f);if(el&&document.activeElement!==el){el.value=k[f]||"";el.closest(".fld")?.classList.remove("bad");el.closest(".fld")?.querySelector(".err")?.remove()}})}
+function zoekAdres(w){const P=PC[w];clearTimeout(P.timer);const pc=pcKort(S.klant[ADR[w].pc]);
+  if(!/^\d{4}[A-Z]{2}$/.test(pc)){Object.assign(P,{state:"idle",pc:"",items:[]});pcMsg(w);return}
+  if(P.pc===pc){kiesUitLijst(w);return}
+  P.state="zoekt";pcMsg(w);
+  P.timer=setTimeout(async()=>{const seq=++P.seq;
     try{const r=await fetch("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=100&fq=type:adres&fl=straatnaam,huisnummer,huisletter,huisnummertoevoeging,woonplaatsnaam,gemeentenaam,provincienaam&q="+encodeURIComponent("postcode:"+pc));
-      const docs=(await r.json())?.response?.docs||[];if(seq!==pcSeq)return;
-      pcLijst={pc,items:docs.sort((a,b)=>a.huisnummer-b.huisnummer||hnStr(a).localeCompare(hnStr(b)))};
-      if(!docs.length){pcState={key:pc,state:"niet"};pcMsg();return}
+      const docs=(await r.json())?.response?.docs||[];if(seq!==P.seq)return;
+      P.pc=pc;P.items=docs.sort((a,b)=>a.huisnummer-b.huisnummer||hnStr(a).localeCompare(hnStr(b)));
+      if(!docs.length){P.state="niet";pcMsg(w);return}
       // één straat in deze postcode: straat en plaats meteen invullen
       const straten=[...new Set(docs.map(d=>d.straatnaam+"|"+d.woonplaatsnaam))];
-      if(straten.length===1){const d=docs[0];zetAdres({...d,huisnummer:null})}
-      kiesUitLijst()}
-    catch{if(seq!==pcSeq)return;pcState={key:pc,state:"fout"};pcMsg()}},300)}
-function kiesUitLijst(){const k=S.klant,hn=hnNorm(k.huisnr),it=pcLijst.items;
-  const exact=hn?it.find(d=>hnNorm(hnStr(d))===hn):null;
-  if(exact){zetAdres(exact);pcState={key:pcLijst.pc,state:"ok"}}
-  else pcState={key:pcLijst.pc,state:it.length?"kies":"niet"};
-  pcMsg();soft()}
-function pcMsg(){const el=document.getElementById("pcmsg");if(!el)return;const st=pcState.state,k=S.klant;
-  const regio=[k.gemeente&&"gemeente "+k.gemeente,k.provincie].filter(Boolean).join(", ");
+      if(straten.length===1)zetAdres(w,{...docs[0],huisnummer:null});
+      kiesUitLijst(w)}
+    catch{if(seq!==P.seq)return;P.state="fout";pcMsg(w)}},300)}
+function kiesUitLijst(w){const P=PC[w],hn=hnNorm(S.klant[ADR[w].hn]);
+  const exact=hn?P.items.find(d=>hnNorm(hnStr(d))===hn):null;
+  if(exact){zetAdres(w,exact);P.state="ok"}
+  else P.state=P.items.length?"kies":"niet";
+  pcMsg(w);soft()}
+function pcMsg(w){const A=ADR[w],P=PC[w],k=S.klant,el=document.getElementById(A.msg);if(!el)return;const st=P.state;
+  const regio=w==="klant"?[k.gemeente&&"gemeente "+k.gemeente,k.provincie].filter(Boolean).join(", "):"";
+  const eenStraat=new Set(P.items.map(d=>d.straatnaam)).size===1;
   el.className="hint full pcmsg "+st;
   el.innerHTML=st==="zoekt"?"Adressen zoeken…"
-    :st==="ok"?ic("check")+" "+esc(adresUit(k)+", "+k.plaats)+(regio?" · "+esc(regio):"")
+    :st==="ok"?ic("check")+" "+esc([k[A.straat],k[A.hn]].filter(Boolean).join(" ")+", "+k[A.plaats])+(regio?" · "+esc(regio):"")
     :st==="niet"?"Geen adressen gevonden bij deze postcode. Vul straat en plaats zelf in."
     :st==="fout"?"Adres zoeken lukt nu niet. Vul straat en plaats zelf in."
-    :st==="kies"?(new Set(pcLijst.items.map(d=>d.straatnaam)).size===1?"Kies het huisnummer aan de "+esc(pcLijst.items[0].straatnaam)+", of typ het in.":"Kies het huisnummer, of typ het in.")
+    :st==="kies"?(eenStraat?"Kies het huisnummer aan de "+esc(P.items[0].straatnaam)+", of typ het in.":"Kies het huisnummer, of typ het in.")
     :"Vul de postcode in, dan vullen we het adres aan.";
-  const lijst=document.getElementById("pclist");if(!lijst)return;
+  const lijst=document.getElementById(A.lijst);if(!lijst)return;
   if(st!=="kies"){lijst.innerHTML="";return}
-  const hn=hnNorm(k.huisnr),eenStraat=new Set(pcLijst.items.map(d=>d.straatnaam)).size===1,vis=pcLijst.items.filter(d=>!hn||hnNorm(hnStr(d)).startsWith(hn)).slice(0,innerWidth<640?15:24);
-  lijst.classList.toggle("multi",!eenStraat);lijst.innerHTML=vis.length?vis.map(d=>`<button type="button" class="pcitem" data-pcadres="${esc(hnStr(d))}"><b>${esc(hnStr(d))}</b>${eenStraat?"":`<span>${esc(d.straatnaam)}</span>`}</button>`).join("")+(pcLijst.items.length>vis.length&&!hn?`<span class="hint">Typ het huisnummer voor de rest (${pcLijst.items.length} adressen).</span>`:""):'<span class="hint">Dit huisnummer staat niet bij deze postcode. Controleer het, of vul straat en plaats zelf in.</span>'}
-function pAdres(){const k=S.klant;splitAdres(k);setTimeout(()=>{pcMsg();if(k.postcode&&pcLijst.pc!==String(k.postcode).replace(/\s/g,"").toUpperCase())zoekAdres()});return `<div class="form">
-  ${inp("klant.postcode","Postcode",{req:1,ac:"postal-code",ph:"1234 AB",fmt:"pc"})}${inp("klant.huisnr","Huisnummer en toevoeging",{req:1,ph:"Bijv. 12A"})}
-  <span class="hint full pcmsg" id="pcmsg"></span><div class="pclist full" id="pclist"></div>
-  ${inp("klant.straat","Straat",{req:1,ac:"address-line1"})}${inp("klant.plaats","Woonplaats",{req:1,ac:"address-level2"})}</div>
+  const hn=hnNorm(k[A.hn]),vis=P.items.filter(d=>!hn||hnNorm(hnStr(d)).startsWith(hn)).slice(0,innerWidth<640?15:24);
+  lijst.classList.toggle("multi",!eenStraat);lijst.innerHTML=vis.length?vis.map(d=>`<button type="button" class="pcitem" data-w="${w}" data-pcadres="${esc(hnStr(d))}"><b>${esc(hnStr(d))}</b>${eenStraat?"":`<span>${esc(d.straatnaam)}</span>`}</button>`).join("")+(P.items.length>vis.length&&!hn?`<span class="hint">Typ het huisnummer voor de rest (${P.items.length} adressen).</span>`:""):'<span class="hint">Dit huisnummer staat niet bij deze postcode. Controleer het, of vul straat en plaats zelf in.</span>'}
+// De vier velden van een adres
+const adresVelden=w=>{const A=ADR[w],ac=x=>w==="klant"?{ac:x}:{};return `<div class="form">
+  ${inp("klant."+A.pc,"Postcode",{req:1,ph:"1234 AB",fmt:"pc",...ac("postal-code")})}${inp("klant."+A.hn,"Huisnummer en toevoeging",{req:1,ph:"Bijv. 12A"})}
+  <span class="hint full pcmsg" id="${A.msg}"></span><div class="pclist full" id="${A.lijst}"></div>
+  ${inp("klant."+A.straat,"Straat",{req:1,...ac("address-line1")})}${inp("klant."+A.plaats,"Woonplaats",{req:1,...ac("address-level2")})}</div>`};
+function pAdres(){const k=S.klant;splitAdres(k);if(!k.afleverIdem)splitAfl(k);
+  setTimeout(()=>Object.keys(ADR).forEach(w=>{pcMsg(w);const pc=k[ADR[w].pc];if(pc&&(w==="klant"||!k.afleverIdem)&&PC[w].pc!==pcKort(pc))zoekAdres(w)}));
+  return `${adresVelden("klant")}
   <div class="block"><span class="block-t">Afleveradres</span>${segc("klant.afleverIdem",[[true,"Zelfde adres"],[false,"Ander adres"]])}
-  ${k.afleverIdem?"":`<div class="form">${inp("klant.aflever","Afleveradres",{req:1,full:1,ph:"Straat, huisnummer, postcode, plaats"})}</div>`}</div>
+  ${k.afleverIdem?"":(k.aflever&&!k.aflStraat?`<span class="hint">Eerder ingevuld: ${esc(k.aflever)}</span>`:"")+adresVelden("afl")}</div>
   <div class="form"><div class="fld"><span class="lb">Type woning</span>${segc("klant.woningtype",[["Woning","Woning"],["Appartement","Appartement"]])}</div>
   <div class="fld"><span class="lb">Parkeren</span>${segc("klant.parkeren",[["Gratis parkeren","Gratis"],["Betaald parkeren","Betaald"]])}</div></div>
   ${k.woningtype==="Appartement"?`<div class="form sub">${inp("klant.verdieping","Welke verdieping?",{req:1,ph:"Bijv. 3e verdieping"})}<div class="fld${isBad("klant.lift")?" bad":""}">${segc("klant.lift",[["Ja","Met lift"],["Nee","Zonder lift"]]).replace('class="segc"','class="segc tall" aria-label="Is er een lift?"')}${isBad("klant.lift")?'<span class="err">Nog niet ingevuld</span>':""}</div><span class="hint warn full" id="lift-warn"${liftWarn()?"":' style="display:none"'}>${LIFT_WARN}</span></div>`:""}
@@ -1728,11 +1747,8 @@ function ovRow(o,fout=[]){const q=Math.max(1,o.aantal||1),pr=Number(o.prijs)||0,
 function ovBlok(){const fout=warnFor==="opties"?pageMissing(curPage()).filter(m=>m[0].startsWith("overig.")):[];
   return `<div class="block"><span class="block-t">Overig</span>${ovVan("opties").length?`<div class="list">${ovVan("opties").map(o=>ovRow(o,fout.filter(m=>m[0]==="overig."+o.i+".naam").map(m=>m[1].replace(/^[^:]*:\s*/,"")))).join("")}</div>`:`<p class="hint">Staat iets niet in de lijst? Voeg het hier toe met een eigen prijs.</p>`}
     <div class="tplus"><button type="button" class="btn sm" data-ovplus="opties">${ic("plus")} Overig toevoegen</button></div></div>`}
-function months(){const r=[],d=new Date();d.setDate(1);for(let i=0;i<6;i++){r.push(d.toLocaleDateString("nl-NL",{month:"short",year:"numeric"}).replace(".",""));d.setMonth(d.getMonth()+1)}return r}
-function pPlanning(){const cur=S.plan.uitvoer.split(/\s*\/\s*/);
-  const periode=dealCfg().datum?`<div class="form">${inp("plan.uitvoer","Uitvoerdatum",{req:1,type:"date"})}</div>`:null;
-  return `<div class="block"><span class="block-t">Uitvoerperiode</span>${periode||`<div class="chips">${months().map(m=>`<button type="button" class="chip" data-month="${esc(m)}" aria-pressed="${cur.includes(m)}">${esc(m)}</button>`).join("")}</div>
-  <span class="hint">Kies één of meer maanden.</span>`}</div>
+function pPlanning(){const oud=S.plan.uitvoer&&!isDatum(S.plan.uitvoer)?S.plan.uitvoer:"";
+  return `<div class="form">${inp("plan.uitvoer","Uitvoerdatum",{req:1,type:"date",min:today(),hint:oud?"Eerder gekozen: "+esc(oud)+". Kies nu een datum.":""})}</div>
   <div class="fld"><label class="lb" for="f-afspraken">Afspraken met de klant <em>komt op de koopovereenkomst</em></label>
   <textarea class="in" id="f-afspraken" data-bind="plan.afspraken" placeholder="Bijv. vrije tegelkeuze wit/goud, gouden accent bij douchewand inbegrepen. WC op hoogste stand monteren.">${esc(S.plan.afspraken)}</textarea></div>
   <div class="fld intern"><label class="lb" for="f-intern">Interne opmerkingen <em>niet voor de klant</em></label>
@@ -2123,9 +2139,11 @@ document.addEventListener("input",e=>{const el=e.target;
   if(p.startsWith("klant.")&&S.page==="klant")checkDupe();
   if(p==="klant.straat"||p==="klant.huisnr")S.klant.adres=adresUit(S.klant);
   if(p==="klant.postcode"){S.klant.gemeente="";S.klant.provincie=""}
-  if(p==="klant.postcode"||p==="klant.huisnr")zoekAdres();
+  if(p==="klant.postcode"||p==="klant.huisnr")zoekAdres("klant");
+  if(p.startsWith("klant.afl")&&p!=="klant.afleverIdem"){S.klant.aflever=aflUit(S.klant);if(p==="klant.aflPostcode"||p==="klant.aflHuisnr")zoekAdres("afl")}
   if(p==="sigText"){document.querySelectorAll(".sigfont span").forEach(sp=>sp.textContent=v||S.klant.naam||"Uw naam");scheduleTypedSig()}
   save();soft()});
+document.addEventListener("click",e=>{if(e.target.type==="date"){try{e.target.showPicker()}catch{}}});
 document.addEventListener("focusout",e=>{const el=e.target,f=el.dataset?.fmt;if(!f||!el.dataset.bind)return;
   const v=f==="tel"?fmtTel(el.value):fmtPc(el.value);if(v!==el.value){el.value=v;setPath(S,el.dataset.bind,v);save()}
   if(f==="pc"){const fl=el.closest(".fld");const w=fl.querySelector(".err");if(v&&!pcOk(v)){if(!w)fl.insertAdjacentHTML("beforeend",`<span class="err" style="color:var(--warn)">Controleer de postcode, bijv. 1234 AB</span>`)}else if(w&&!fl.classList.contains("bad"))w.remove()}});
@@ -2166,7 +2184,7 @@ document.addEventListener("click",e=>{
   if(d.ovmin){S.overig=(S.overig||[]).filter(o=>o.id!==d.ovmin);save();render();return}
   if(d.ovq){const o=(S.overig||[]).find(x=>x.id===d.ovq);if(o){o.aantal=Math.max(1,(o.aantal||1)+Number(d.d));save();render()}return}
   if(d.tegelmin){S.tegelsExtra=(S.tegelsExtra||[]).filter(x=>x.key!==d.tegelmin);delete S.san[d.tegelmin];save();render();return}
-  if(d.pcadres){const it=pcLijst.items.find(x=>hnStr(x)===d.pcadres);if(it){zetAdres(it);pcState={key:pcLijst.pc,state:"ok"};pcMsg();soft()}return}
+  if(d.pcadres){const it=PC[d.w].items.find(x=>hnStr(x)===d.pcadres);if(it){zetAdres(d.w,it);PC[d.w].state="ok";pcMsg(d.w);soft()}return}
   if(d.bijldel){BIJL=BIJL.filter(f=>f.id!==d.bijldel);bijlMsg=null;bijlBewaar();render();return}
   if(d.plafond){S.plafond=S.plafond===d.plafond?"":d.plafond;if(S.plafond==="nee")zetPlafond();save();render();return}
   if(d.san){const s=S.san[d.san]||(S.san[d.san]={});s.mode=s.mode===d.v?"":d.v;if(s.mode==="weet"&&!s.aantal)s.aantal=1;if(s.mode==="later"&&!levOf(s.lev))s.lev=levAdvies(d.san);save();render();return}
@@ -2175,7 +2193,6 @@ document.addEventListener("click",e=>{
   if(d.sugmeer){const ps=psearch[d.sugmeer];if(ps){ps.toon=(ps.toon||8)+20;renderSug(d.sugmeer)}return}
   if(d.prod){const p=(psearch[d.prod]?.items||[]).find(x=>x.id===d.pid),s=S.san[d.prod];if(p&&s){s.code=p.code;s.naam=p.oms;s.merk=p.merk||"";s.prodId=p.id;s.prijs=p.prijs;s.kost=p.kost;s.m2pak=p.m2pak||null;s.m2exact=!!p.m2pak;m2Pakken(s);s.info={groep:p.groep,zoek:p.zoek,per:p.per,barcode:p.barcode,extra:p.extra.slice(0,400),opm:p.opm.slice(0,400)}}psearch[d.prod]={state:"idle",items:[]};save();render();return}
   if(d.allnvt){d.allnvt.split(",").forEach(k=>{const g=SAN[k];if(!g||(g.when&&!g.when(S)))return;g.items.forEach(([key])=>{const s=S.san[key]||(S.san[key]={});if(!s.mode)s.mode="nvt"})});save();render();return}
-  if(d.month){const cur=S.plan.uitvoer.split(/\s*\/\s*/).filter(Boolean),i=cur.indexOf(d.month);i>=0?cur.splice(i,1):cur.push(d.month);S.plan.uitvoer=cur.join(" / ");save();render();return}
   if(d.pct){if(d.pct==="custom")S.pay.custom=S.pay.custom??totals().aan;else{S.pay.pct=+d.pct;S.pay.custom=null}save();render();return}
   if(d.pick){const r=search.items.find(x=>x.id===d.pick);if(r)linkKlant(r);return}
   if(d.dupe){const r=dupe.items.find(x=>x.id===d.dupe);if(r)linkKlant(r);return}
