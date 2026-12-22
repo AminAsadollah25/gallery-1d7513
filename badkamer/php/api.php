@@ -66,7 +66,12 @@ function histRegel($oud, string $wat, $marge, $opm): string {
   $regel = implode(' | ', array_filter([$d, $wat, is_int($marge) || is_float($marge) ? 'marge ' . number_format($marge * 100, 1, ',', '') . '%' : '', trim((string)preg_replace('/\s+/u', ' ', (string)($opm ?? '')))], fn($x) => $x !== ''));
   return mb_substr(implode("\n", array_filter([(string)($oud ?? ''), $regel], fn($x) => $x !== '')), -5000);
 }
-const ORD_ADMIN = [WN['id'], WN['naam'], WN['tot'], GK_HIST, 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
+// Annuleren door het beheer: de order blijft bestaan, maar niemand kan hem meer bewerken of versturen
+const ANN = ['info' => 'fldaDZos27BFm5zAY', 'vorige' => 'fldyQJr2Vt5Skk0SF'];
+function nietGeannuleerd(array $r): void {
+  if (($r['fields']['fldhkfLpjUt04onwS'] ?? null) === 'Geannuleerd') throw new Fail(409, 'bad_request', 'Deze order is geannuleerd.');
+}
+const ORD_ADMIN = [ANN['info'], WN['id'], WN['naam'], WN['tot'], GK_HIST, 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
 const REL_FIELDS = ['fldcuASIPQCUQei30', 'fldhPuYjCpknPiYF5', 'fldT8we6MEL43xbWY', 'fldC0989e2hSnyG0q', 'fldBbEI9mqzDExPbZ', 'fld0V1vNSde0OdAxr', 'fldsWFkhGBxRSpofv'];
 const ART_FIELDS = ['fldrHdHMKvcA6PX4I', 'fldonc2CQ6CNu6UHI', 'fldf6c1D4Ebqx4zdY', 'fld66bhS7SRJYI39U', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fldNnCssSRAIMsf2s',
   'fldNms45idhAUF0Io', 'fld5fXIftmkG98ewX', 'fldQjiD72IDUhxHO6', 'fldhTaQuBGOBGlgb5', 'fldO0wZTFrXeiw5ua']; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
@@ -74,7 +79,7 @@ const PAK_FIELDS = ['fldnG4eQgqAsOJagG', 'fldetoKVHYvjNznUh', 'fldHlGFEo1nqxCtEe
 const UPG_FIELDS = ['fldRaFahswCddshXf', 'fldAAC4Ezm2nJ0l63', 'fldcq0UCLYpTog1fr', 'fldmupd1lBOG6Qsej', 'fldFDFgr1hAjBCFuj', 'fldUiwjN9eW7eJTTP', 'fldbaFO0qFczWU9Vl', 'fldFyCNPwExbJG5qy', 'fldIsPzOIRrO5sBoC', 'fld8VP4m7rrSVVx7B'];
 // Velden die het formulier in Badkamer orders mag schrijven
 const ORD_WRITE = ['fld58xv4BZ5lPeouo', 'fldB9O0Qxsr2gVHqX', 'fldrgrJHxWSmosXbp', 'fldiDBi7XYLCRW67e', 'fldZzg4VXEmebQ5Ds', 'fldhXK1WwQLKTOuYl', 'fldrPAOHI5yTrlGhH', 'fldZml0moCee9wDm4', 'fldhkfLpjUt04onwS', 'fld6xoOuZha6Yexij', 'fldAI9KgGanil4f17', 'fldzdF2SMp78jWJCC', 'fldrI2vyYjR0uCEJw', 'fldVaakhfS7FR5nIg', 'fld4av3cWJCzsBFup', 'fldZjfxnENfLIJpzG', 'fldtjawfpDu2cE54a', 'fldZYZ4FTwjynF6Lh', 'fldvEDw2nDPaMpVWj', 'fldycdxAzfuHVm9pu', 'fldU9SPTvaZpm8JfL', 'fldDszrRvki1F99dt', 'fldUzk8Gz0wdOWuvW', 'fldTYBXzLGSzeYTgk', 'fldnash9dvP6cCBxv', 'fldPv2MVjO8CGYNAx', 'fldl0LEfTekP5Xomq', 'fldrshouPbhAoWGvS', 'fldKWzFZQJnjofO6z', 'fldJ3VQsBPSW6ME8f', 'fldX313TIfcL8H5KP', 'fldE4mhMCb9lhqYY2', 'fldYdNEpk7qan0wif', 'fldEexHOijIkBVBK1', 'fldSUEJeMM83KFVNc', 'fldJwcYL3itv3lt8I', 'fldzXsLlw4hq5IfQf', 'fldPA13g3eKW09xA7', 'fld37fz81UfoWYsb8', 'fldLXVVNPpDnLghZO', 'fldXZMwv3gWFbZUmv', 'fldxWZWqgOxRXLNU5', 'fldYLjfuFZ73YOo1n', 'fldeYw0PvEml1JcJt', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fld54kzLI9JV676mZ'];
-const ORD_READ = [WN['id'], WN['naam'], WN['tot'], 'fldQjO0P3e7TyOtSb', 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldPd1GRu4Kd2vjQS', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldlDVzaCDy9mCtQH', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fldXZMwv3gWFbZUmv', 'fld6xoOuZha6Yexij', 'fldeYw0PvEml1JcJt', 'fldYLjfuFZ73YOo1n', 'fld5t6II9cqH4Erpe', 'fldZjfxnENfLIJpzG'];
+const ORD_READ = [ANN['info'], WN['id'], WN['naam'], WN['tot'], 'fldQjO0P3e7TyOtSb', 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldPd1GRu4Kd2vjQS', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldlDVzaCDy9mCtQH', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fldXZMwv3gWFbZUmv', 'fld6xoOuZha6Yexij', 'fldeYw0PvEml1JcJt', 'fldYLjfuFZ73YOo1n', 'fld5t6II9cqH4Erpe', 'fldZjfxnENfLIJpzG'];
 const REG_WRITE = ['fldIFUxv4vB0WHb63', 'fldjtj1MRoqJDl32e', 'fldfkqPrjBLHn8bve', 'fldmLe18tpTrsBqjU', 'fldZuTFQlv4OGlK4b', 'fldociuEcgRvHyERC', 'fldee4jj5m3NEdXB7', 'fldU7D2ngw3UhFLrt', 'fldVO5mxqJrAjGdyv', 'fld52sdBnQBkbkbov', 'fldDuNjSVTjYSPflP', 'fldUsIrhfylzAbfwJ'];
 
 class Fail extends Exception {
@@ -399,6 +404,7 @@ $ACTIONS = [
     if ($id) {
       // Bestaande order: alleen de eigen order, en de verkoper blijft wie hem gemaakt heeft
       $bestaand = getOrder($u, $id);
+      nietGeannuleerd($bestaand);
       unset($f[O['verkoper']]);
     } else {
       // De verkoper komt van de inlogcode, nooit uit de browser
@@ -406,6 +412,7 @@ $ACTIONS = [
       if ($u['id']) $f[O['verkoperId']] = $u['id'];
       $f[ORD_OPSLAG] = $u['opslag'] ?? 0;
     }
+    if (!empty($f[O['status']]) && $f[O['status']] !== 'Concept' && $f[O['status']] !== 'Getekend') throw new Fail(400, 'bad_request', 'Ongeldige status.');
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
     // tekenen kan alleen met goedkeuring van een beheerder
     $m = $f[MARGE_VELD] ?? null;
@@ -466,6 +473,7 @@ $ACTIONS = [
   'exactKlaar' => function ($p, $u) {
     $id = $p['id'] ?? null;
     $r = getOrder($u, $id);
+    nietGeannuleerd($r);
     if (($r['fields']['fldhkfLpjUt04onwS'] ?? null) !== 'Getekend') throw new Fail(400, 'bad_request', 'Alleen getekende orders gaan naar Exact.');
     // Staat de order al in Exact, dan is dit een wijziging: automation 7 werkt de bestaande Exact-order bij
     if (($r['fields']['fld5HHPPO2QaKZMUn'] ?? null) === 'Bezig') throw new Fail(409, 'bad_request', 'Exact is nog bezig met deze order. Probeer het zo opnieuw.');
@@ -486,6 +494,7 @@ $ACTIONS = [
     if (!is_string($data) || $data === '' || strlen($data) > 6500000) throw new Fail(400, 'bad_request', 'PDF ontbreekt of is te groot.');
     $name = schoneNaam($p['filename'] ?? null ?: 'Koopovereenkomst.pdf', 'Koopovereenkomst.pdf');
     $r = getOrder($u, $id);
+    nietGeannuleerd($r);
     if (empty($r['fields']['fldy7Jq2dzAHhb6rO'])) throw new Fail(400, 'bad_request', 'De order heeft nog geen ordernummer uit Exact.');
     // De vorige koopovereenkomst gaat naar 'Oude versies' in plaats van te verdwijnen
     $vorige = $r['fields']['fldJGMRSo3a1AXQHm'] ?? [];
@@ -507,6 +516,7 @@ $ACTIONS = [
   'goedkeuringVragen' => function ($p, $u) {
     $id = $p['id'] ?? null;
     $r = getOrder($u, $id);
+    nietGeannuleerd($r);
     if (($r['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen een concept kan goedkeuring krijgen.');
     $reden = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 1000);
     if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
@@ -521,6 +531,7 @@ $ACTIONS = [
     if ($f && $f['n'] >= 5 && nuMs() - $f['t'] < 10 * 60000) throw new Fail(429, 'too_many', 'Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.');
     $id = $p['id'] ?? null;
     $r = getOrder($u, $id);
+    nietGeannuleerd($r);
     if (($r['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen een concept kan goedkeuring krijgen.');
     $reden = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 1000);
     if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
@@ -542,6 +553,7 @@ $ACTIONS = [
     $besluit = $p['besluit'] ?? null; $id = $p['id'] ?? null;
     if (!in_array($besluit, ['Goedgekeurd', 'Afgewezen'], true)) throw new Fail(400, 'bad_request', 'Ongeldig besluit.');
     $r = getOrder($u, $id);
+    nietGeannuleerd($r);
     $reactie = mb_substr(trim(jsString($p['reactie'] ?? '')), 0, 300);
     $fields = [GK['status'] => $besluit, GK['door'] => $u['naam'], GK['op'] => nuIso(), GK['reactie'] => $reactie !== '' ? $reactie : null];
     if ($besluit === 'Goedgekeurd') $fields[GK['marge']] = isNum($r['fields'][MARGE_VELD] ?? null) ? $r['fields'][MARGE_VELD] : 0;
@@ -660,6 +672,36 @@ $ACTIONS = [
   },
 
   // Order tijdelijk aan een andere verkoper geven, of terugnemen ('naar' leeg)
+  // Order annuleren met reden, of weer herstellen
+  'adminAnnuleren' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    $r = getOrder($u, $id);
+    $f = $r['fields'] ?? [];
+    $status = ($f[O['status']] ?? '') ?: 'Concept'; $exact = (string) ($f['fld5HHPPO2QaKZMUn'] ?? ''); $mail = (string) ($f['fld3DgCfcj4TUOwyw'] ?? '');
+    $nietVerwerkt = $exact === 'Klaar voor Exact' || $exact === 'Fout';
+    if (!empty($p['herstel'])) {
+      if ($status !== 'Geannuleerd') throw new Fail(400, 'bad_request', 'Deze order is niet geannuleerd.');
+      [$st, $ex] = array_pad(explode('|', (string) ($f[ANN['vorige']] ?? '')), 2, '');
+      $velden = [O['status'] => $st === 'Getekend' ? 'Getekend' : 'Concept', ANN['info'] => null, ANN['vorige'] => null];
+      // Stond hij nog te wachten op Exact, dan opnieuw aanbieden
+      if ($ex === 'Klaar voor Exact' || $ex === 'Fout') $velden['fld5HHPPO2QaKZMUn'] = 'Klaar voor Exact';
+      $regel = nlTijd() . ' · ' . $u['naam'] . ': annulering teruggedraaid';
+    } else {
+      if ($status === 'Geannuleerd') throw new Fail(400, 'bad_request', 'Deze order is al geannuleerd.');
+      $waarom = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 500);
+      if ($waarom === '') throw new Fail(400, 'bad_request', 'Vul de reden van annuleren in.');
+      if ($exact === 'Bezig') throw new Fail(409, 'bad_request', 'Exact is nog bezig met deze order. Probeer het zo opnieuw.');
+      $velden = [O['status'] => 'Geannuleerd', ANN['info'] => nlTijd() . ' · ' . $u['naam'] . ': ' . $waarom, ANN['vorige'] => $status . '|' . $exact];
+      if ($nietVerwerkt) $velden['fld5HHPPO2QaKZMUn'] = null;
+      if ($mail === 'Klaar' || $mail === 'Fout') $velden['fld3DgCfcj4TUOwyw'] = null;
+      $regel = nlTijd() . ' · ' . $u['naam'] . ': geannuleerd (' . $waarom . ')';
+    }
+    $velden[HIST['wijzigingen']] = mb_substr(trim($regel . "\n" . ($f[HIST['wijzigingen']] ?? '')), 0, 90000);
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => $velden]]);
+    return ['ok' => true, 'status' => $velden[O['status']], 'annulering' => $velden[ANN['info']] ?? '', 'exact' => array_key_exists('fld5HHPPO2QaKZMUn', $velden) ? ($velden['fld5HHPPO2QaKZMUn'] ?? '') : $exact];
+  },
+
   'adminOverdragen' => function ($p, $u) {
     mustAdmin($u);
     $id = $p['id'] ?? null;

@@ -41,7 +41,10 @@ function histRegel(oud, wat, marge, opm) {
   const regel = [d, wat, typeof marge === "number" ? "marge " + (marge * 100).toFixed(1).replace(".", ",") + "%" : "", String(opm || "").replace(/\s+/g, " ").trim()].filter(Boolean).join(" | ");
   return [oud, regel].filter(Boolean).join("\n").slice(-5000);
 }
-const ORD_ADMIN = [WN.id, WN.naam, WN.tot, GK_HIST, GK.status, GK.marge, GK.door, GK.op, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldZml0moCee9wDm4", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fld6xoOuZha6Yexij", "fldPd1GRu4Kd2vjQS", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fldKWzFZQJnjofO6z", "fldXZMwv3gWFbZUmv", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldZjfxnENfLIJpzG", "fldFIVEt6LnU38Rrm", "fldPv2MVjO8CGYNAx"];
+// Annuleren door het beheer: de order blijft bestaan, maar niemand kan hem meer bewerken of versturen
+const ANN = { info: "fldaDZos27BFm5zAY", vorige: "fldyQJr2Vt5Skk0SF" };
+const nietGeannuleerd = r => { if (r.fields?.fldhkfLpjUt04onwS === "Geannuleerd") throw new Fail(409, "bad_request", "Deze order is geannuleerd."); };
+const ORD_ADMIN = [ANN.info, WN.id, WN.naam, WN.tot, GK_HIST, GK.status, GK.marge, GK.door, GK.op, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldZml0moCee9wDm4", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fld6xoOuZha6Yexij", "fldPd1GRu4Kd2vjQS", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fldKWzFZQJnjofO6z", "fldXZMwv3gWFbZUmv", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldZjfxnENfLIJpzG", "fldFIVEt6LnU38Rrm", "fldPv2MVjO8CGYNAx"];
 const REL_FIELDS = ["fldcuASIPQCUQei30", "fldhPuYjCpknPiYF5", "fldT8we6MEL43xbWY", "fldC0989e2hSnyG0q", "fldBbEI9mqzDExPbZ", "fld0V1vNSde0OdAxr", "fldsWFkhGBxRSpofv"];
 const ART_FIELDS = ["fldrHdHMKvcA6PX4I", "fldonc2CQ6CNu6UHI", "fldf6c1D4Ebqx4zdY", "fld66bhS7SRJYI39U", "fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod", "fldwGNsfp08cwG49X", "fldNnCssSRAIMsf2s",
   "fldNms45idhAUF0Io", "fld5fXIftmkG98ewX", "fldQjiD72IDUhxHO6", "fldhTaQuBGOBGlgb5", "fldO0wZTFrXeiw5ua"]; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
@@ -49,7 +52,7 @@ const PAK_FIELDS = ["fldnG4eQgqAsOJagG", "fldetoKVHYvjNznUh", "fldHlGFEo1nqxCtEe
 const UPG_FIELDS = ["fldRaFahswCddshXf", "fldAAC4Ezm2nJ0l63", "fldcq0UCLYpTog1fr", "fldmupd1lBOG6Qsej", "fldFDFgr1hAjBCFuj", "fldUiwjN9eW7eJTTP", "fldbaFO0qFczWU9Vl", "fldFyCNPwExbJG5qy", "fldIsPzOIRrO5sBoC", "fld8VP4m7rrSVVx7B"];
 // Velden die het formulier in Badkamer orders mag schrijven
 const ORD_WRITE = new Set(["fld58xv4BZ5lPeouo", "fldB9O0Qxsr2gVHqX", "fldrgrJHxWSmosXbp", "fldiDBi7XYLCRW67e", "fldZzg4VXEmebQ5Ds", "fldhXK1WwQLKTOuYl", "fldrPAOHI5yTrlGhH", "fldZml0moCee9wDm4", "fldhkfLpjUt04onwS", "fld6xoOuZha6Yexij", "fldAI9KgGanil4f17", "fldzdF2SMp78jWJCC", "fldrI2vyYjR0uCEJw", "fldVaakhfS7FR5nIg", "fld4av3cWJCzsBFup", "fldZjfxnENfLIJpzG", "fldtjawfpDu2cE54a", "fldZYZ4FTwjynF6Lh", "fldvEDw2nDPaMpVWj", "fldycdxAzfuHVm9pu", "fldU9SPTvaZpm8JfL", "fldDszrRvki1F99dt", "fldUzk8Gz0wdOWuvW", "fldTYBXzLGSzeYTgk", "fldnash9dvP6cCBxv", "fldPv2MVjO8CGYNAx", "fldl0LEfTekP5Xomq", "fldrshouPbhAoWGvS", "fldKWzFZQJnjofO6z", "fldJ3VQsBPSW6ME8f", "fldX313TIfcL8H5KP", "fldE4mhMCb9lhqYY2", "fldYdNEpk7qan0wif", "fldEexHOijIkBVBK1", "fldSUEJeMM83KFVNc", "fldJwcYL3itv3lt8I", "fldzXsLlw4hq5IfQf", "fldPA13g3eKW09xA7", "fld37fz81UfoWYsb8", "fldLXVVNPpDnLghZO", "fldXZMwv3gWFbZUmv", "fldxWZWqgOxRXLNU5", "fldYLjfuFZ73YOo1n", "fldeYw0PvEml1JcJt", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fld54kzLI9JV676mZ"]);
-const ORD_READ = [WN.id, WN.naam, WN.tot, GK.versie, GK.status, GK.marge, GK.door, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldPd1GRu4Kd2vjQS", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldlDVzaCDy9mCtQH", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fldXZMwv3gWFbZUmv", "fld6xoOuZha6Yexij", "fldeYw0PvEml1JcJt", "fldYLjfuFZ73YOo1n", "fld5t6II9cqH4Erpe", "fldZjfxnENfLIJpzG"];
+const ORD_READ = [ANN.info, WN.id, WN.naam, WN.tot, GK.versie, GK.status, GK.marge, GK.door, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldPd1GRu4Kd2vjQS", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldlDVzaCDy9mCtQH", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fldXZMwv3gWFbZUmv", "fld6xoOuZha6Yexij", "fldeYw0PvEml1JcJt", "fldYLjfuFZ73YOo1n", "fld5t6II9cqH4Erpe", "fldZjfxnENfLIJpzG"];
 const REG_WRITE = new Set(["fldIFUxv4vB0WHb63", "fldjtj1MRoqJDl32e", "fldfkqPrjBLHn8bve", "fldmLe18tpTrsBqjU", "fldZuTFQlv4OGlK4b", "fldociuEcgRvHyERC", "fldee4jj5m3NEdXB7", "fldU7D2ngw3UhFLrt", "fldVO5mxqJrAjGdyv", "fld52sdBnQBkbkbov", "fldDuNjSVTjYSPflP", "fldUsIrhfylzAbfwJ"]);
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -291,6 +294,7 @@ const actions = {
     if (id) {
       // Bestaande order: alleen de eigen order, en de verkoper blijft wie hem gemaakt heeft
       bestaand = await getOrder(u, id);
+      nietGeannuleerd(bestaand);
       delete f[O.verkoper];
     } else {
       // De verkoper komt van de inlogcode, nooit uit de browser
@@ -298,6 +302,7 @@ const actions = {
       if (u.id) f[O.verkoperId] = u.id;
       f[ORD_OPSLAG] = u.opslag || 0;
     }
+    if (f[O.status] && f[O.status] !== "Concept" && f[O.status] !== "Getekend") throw new Fail(400, "bad_request", "Ongeldige status.");
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
     // tekenen kan alleen met goedkeuring van een beheerder
     const m = f[MARGE_VELD], mOk = typeof m === "number", korting = Number(f[KORTING_VELD]) || 0;
@@ -351,6 +356,7 @@ const actions = {
   // Getekende order klaarzetten voor automation 7 (pas nadat de regels zijn opgeslagen)
   exactKlaar: async ({ id }, u) => {
     const r = await getOrder(u, id);
+    nietGeannuleerd(r);
     if (r.fields?.fldhkfLpjUt04onwS !== "Getekend") throw new Fail(400, "bad_request", "Alleen getekende orders gaan naar Exact.");
     // Staat de order al in Exact, dan is dit een wijziging: automation 7 werkt de bestaande Exact-order bij
     if (r.fields?.fld5HHPPO2QaKZMUn === "Bezig") throw new Fail(409, "bad_request", "Exact is nog bezig met deze order. Probeer het zo opnieuw.");
@@ -369,6 +375,7 @@ const actions = {
     if (typeof data !== "string" || !data || data.length > 6_500_000) throw new Fail(400, "bad_request", "PDF ontbreekt of is te groot.");
     const name = String(filename || "Koopovereenkomst.pdf").replace(/[^\w .,()\-]/g, "").slice(0, 120) || "Koopovereenkomst.pdf";
     const r = await getOrder(u, id);
+    nietGeannuleerd(r);
     if (!r.fields?.fldy7Jq2dzAHhb6rO) throw new Fail(400, "bad_request", "De order heeft nog geen ordernummer uit Exact.");
     // De vorige koopovereenkomst gaat naar 'Oude versies' in plaats van te verdwijnen
     const vorige = r.fields?.fldJGMRSo3a1AXQHm || [];
@@ -397,6 +404,7 @@ const actions = {
   // Verkoper vraagt goedkeuring aan voor een concept met een marge onder 35%
   goedkeuringVragen: async ({ id, reden }, u) => {
     const r = await getOrder(u, id);
+    nietGeannuleerd(r);
     if (r.fields?.[O.status] !== "Concept") throw new Fail(400, "bad_request", "Alleen een concept kan goedkeuring krijgen.");
     reden = String(reden || "").trim().slice(0, 1000);
     if (!reden) throw new Fail(400, "bad_request", "Geef een korte reden.");
@@ -409,6 +417,7 @@ const actions = {
     const key = "gk:" + (u.id || u.naam), f = pinFails.get(key);
     if (f && f.n >= 5 && Date.now() - f.t < 10 * 60000) throw new Fail(429, "too_many", "Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.");
     const r = await getOrder(u, id);
+    nietGeannuleerd(r);
     if (r.fields?.[O.status] !== "Concept") throw new Fail(400, "bad_request", "Alleen een concept kan goedkeuring krijgen.");
     reden = String(reden || "").trim().slice(0, 1000);
     if (!reden) throw new Fail(400, "bad_request", "Geef een korte reden.");
@@ -427,6 +436,7 @@ const actions = {
     mustAdmin(u);
     if (!["Goedgekeurd", "Afgewezen"].includes(besluit)) throw new Fail(400, "bad_request", "Ongeldig besluit.");
     const r = await getOrder(u, id);
+    nietGeannuleerd(r);
     const fields = { [GK.status]: besluit, [GK.door]: u.naam, [GK.op]: new Date().toISOString(), [GK.reactie]: String(reactie || "").trim().slice(0, 300) || null };
     if (besluit === "Goedgekeurd") fields[GK.marge] = typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
     fields[GK.versie] = besluit === "Goedgekeurd" ? gkVersie(r.fields) : null;
@@ -581,6 +591,34 @@ const actions = {
     const regel = `${nlTijd()} · ${u.naam}: ${wn.id ? `tijdelijk overgedragen aan ${wn.naam}${wn.tot ? " t/m " + wn.tot : ""}` : `teruggenomen van ${f[WN.naam] || "waarnemer"}`}`;
     await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [WN.id]: wn.id, [WN.naam]: wn.naam, [WN.tot]: wn.tot, [HIST.wijzigingen]: (regel + "\n" + (f[HIST.wijzigingen] || "")).trim().slice(0, 90000) } } });
     return { ok: true, waarnemer: wn };
+  },
+  // Order annuleren met reden, of weer herstellen
+  adminAnnuleren: async ({ id, reden, herstel }, u) => {
+    mustAdmin(u);
+    const r = await getOrder(u, id);
+    const f = r.fields || {}, status = f[O.status] || "Concept", exact = f.fld5HHPPO2QaKZMUn || "", mail = f.fld3DgCfcj4TUOwyw || "";
+    const nietVerwerkt = exact === "Klaar voor Exact" || exact === "Fout";
+    let velden, regel;
+    if (herstel) {
+      if (status !== "Geannuleerd") throw new Fail(400, "bad_request", "Deze order is niet geannuleerd.");
+      const [st, ex] = String(f[ANN.vorige] || "").split("|");
+      velden = { [O.status]: st === "Getekend" ? "Getekend" : "Concept", [ANN.info]: null, [ANN.vorige]: null };
+      // Stond hij nog te wachten op Exact, dan opnieuw aanbieden
+      if (ex === "Klaar voor Exact" || ex === "Fout") velden.fld5HHPPO2QaKZMUn = "Klaar voor Exact";
+      regel = `${nlTijd()} · ${u.naam}: annulering teruggedraaid`;
+    } else {
+      if (status === "Geannuleerd") throw new Fail(400, "bad_request", "Deze order is al geannuleerd.");
+      const waarom = String(reden || "").trim().slice(0, 500);
+      if (!waarom) throw new Fail(400, "bad_request", "Vul de reden van annuleren in.");
+      if (exact === "Bezig") throw new Fail(409, "bad_request", "Exact is nog bezig met deze order. Probeer het zo opnieuw.");
+      velden = { [O.status]: "Geannuleerd", [ANN.info]: `${nlTijd()} · ${u.naam}: ${waarom}`, [ANN.vorige]: `${status}|${exact}` };
+      if (nietVerwerkt) velden.fld5HHPPO2QaKZMUn = null;
+      if (mail === "Klaar" || mail === "Fout") velden.fld3DgCfcj4TUOwyw = null;
+      regel = `${nlTijd()} · ${u.naam}: geannuleerd (${waarom})`;
+    }
+    velden[HIST.wijzigingen] = (regel + "\n" + (f[HIST.wijzigingen] || "")).trim().slice(0, 90000);
+    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: velden } });
+    return { ok: true, status: velden[O.status], annulering: velden[ANN.info] || "", exact: "fld5HHPPO2QaKZMUn" in velden ? velden.fld5HHPPO2QaKZMUn || "" : exact };
   },
   adminOrder: async ({ id }, u) => {
     mustAdmin(u);
