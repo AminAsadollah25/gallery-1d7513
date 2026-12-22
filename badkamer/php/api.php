@@ -49,6 +49,12 @@ const O = ['verkoper' => 'fld6xoOuZha6Yexij', 'verkoperId' => 'fldPd1GRu4Kd2vjQS
 // Velden voor het beheer-dashboard (geen handtekening of formulierdata: die zijn groot)
 // Alle beslissingen over goedkeuring; alleen de server schrijft dit veld
 const GK_HIST = 'fldBwh2x4hmbtlEWl';
+// Tijdelijke waarneming: een beheerder geeft een order aan een andere verkoper; de eigen verkoper blijft eigenaar
+const WN = ['id' => 'fldDlDwkBMINCymJp', 'naam' => 'fldmDLWPPtot8KfKI', 'tot' => 'fldTU4D0JWh6Ha5Px'];
+function vandaag(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d'); }
+function waarneemt(array $u, ?array $f): bool {
+  return !empty($u['id']) && ($f[WN['id']] ?? null) === $u['id'] && (empty($f[WN['tot']]) || $f[WN['tot']] >= vandaag());
+}
 // Een goedkeuring geldt alleen voor die prijs en inhoud; het formulier zet ze als 'inhoud' in de order-JSON
 const JSON_VELD = 'fldeYw0PvEml1JcJt';
 function gkVersie($f) {
@@ -60,7 +66,7 @@ function histRegel($oud, string $wat, $marge, $opm): string {
   $regel = implode(' | ', array_filter([$d, $wat, is_int($marge) || is_float($marge) ? 'marge ' . number_format($marge * 100, 1, ',', '') . '%' : '', trim((string)preg_replace('/\s+/u', ' ', (string)($opm ?? '')))], fn($x) => $x !== ''));
   return mb_substr(implode("\n", array_filter([(string)($oud ?? ''), $regel], fn($x) => $x !== '')), -5000);
 }
-const ORD_ADMIN = [GK_HIST, 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
+const ORD_ADMIN = [WN['id'], WN['naam'], WN['tot'], GK_HIST, 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
 const REL_FIELDS = ['fldcuASIPQCUQei30', 'fldhPuYjCpknPiYF5', 'fldT8we6MEL43xbWY', 'fldC0989e2hSnyG0q', 'fldBbEI9mqzDExPbZ', 'fld0V1vNSde0OdAxr', 'fldsWFkhGBxRSpofv'];
 const ART_FIELDS = ['fldrHdHMKvcA6PX4I', 'fldonc2CQ6CNu6UHI', 'fldf6c1D4Ebqx4zdY', 'fld66bhS7SRJYI39U', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fldNnCssSRAIMsf2s',
   'fldNms45idhAUF0Io', 'fld5fXIftmkG98ewX', 'fldQjiD72IDUhxHO6', 'fldhTaQuBGOBGlgb5', 'fldO0wZTFrXeiw5ua']; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
@@ -68,7 +74,7 @@ const PAK_FIELDS = ['fldnG4eQgqAsOJagG', 'fldetoKVHYvjNznUh', 'fldHlGFEo1nqxCtEe
 const UPG_FIELDS = ['fldRaFahswCddshXf', 'fldAAC4Ezm2nJ0l63', 'fldcq0UCLYpTog1fr', 'fldmupd1lBOG6Qsej', 'fldFDFgr1hAjBCFuj', 'fldUiwjN9eW7eJTTP', 'fldbaFO0qFczWU9Vl', 'fldFyCNPwExbJG5qy', 'fldIsPzOIRrO5sBoC', 'fld8VP4m7rrSVVx7B'];
 // Velden die het formulier in Badkamer orders mag schrijven
 const ORD_WRITE = ['fld58xv4BZ5lPeouo', 'fldB9O0Qxsr2gVHqX', 'fldrgrJHxWSmosXbp', 'fldiDBi7XYLCRW67e', 'fldZzg4VXEmebQ5Ds', 'fldhXK1WwQLKTOuYl', 'fldrPAOHI5yTrlGhH', 'fldZml0moCee9wDm4', 'fldhkfLpjUt04onwS', 'fld6xoOuZha6Yexij', 'fldAI9KgGanil4f17', 'fldzdF2SMp78jWJCC', 'fldrI2vyYjR0uCEJw', 'fldVaakhfS7FR5nIg', 'fld4av3cWJCzsBFup', 'fldZjfxnENfLIJpzG', 'fldtjawfpDu2cE54a', 'fldZYZ4FTwjynF6Lh', 'fldvEDw2nDPaMpVWj', 'fldycdxAzfuHVm9pu', 'fldU9SPTvaZpm8JfL', 'fldDszrRvki1F99dt', 'fldUzk8Gz0wdOWuvW', 'fldTYBXzLGSzeYTgk', 'fldnash9dvP6cCBxv', 'fldPv2MVjO8CGYNAx', 'fldl0LEfTekP5Xomq', 'fldrshouPbhAoWGvS', 'fldKWzFZQJnjofO6z', 'fldJ3VQsBPSW6ME8f', 'fldX313TIfcL8H5KP', 'fldE4mhMCb9lhqYY2', 'fldYdNEpk7qan0wif', 'fldEexHOijIkBVBK1', 'fldSUEJeMM83KFVNc', 'fldJwcYL3itv3lt8I', 'fldzXsLlw4hq5IfQf', 'fldPA13g3eKW09xA7', 'fld37fz81UfoWYsb8', 'fldLXVVNPpDnLghZO', 'fldXZMwv3gWFbZUmv', 'fldxWZWqgOxRXLNU5', 'fldYLjfuFZ73YOo1n', 'fldeYw0PvEml1JcJt', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fld54kzLI9JV676mZ'];
-const ORD_READ = ['fldQjO0P3e7TyOtSb', 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldPd1GRu4Kd2vjQS', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldlDVzaCDy9mCtQH', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fldXZMwv3gWFbZUmv', 'fld6xoOuZha6Yexij', 'fldeYw0PvEml1JcJt', 'fldYLjfuFZ73YOo1n', 'fld5t6II9cqH4Erpe', 'fldZjfxnENfLIJpzG'];
+const ORD_READ = [WN['id'], WN['naam'], WN['tot'], 'fldQjO0P3e7TyOtSb', 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldPd1GRu4Kd2vjQS', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldlDVzaCDy9mCtQH', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fldXZMwv3gWFbZUmv', 'fld6xoOuZha6Yexij', 'fldeYw0PvEml1JcJt', 'fldYLjfuFZ73YOo1n', 'fld5t6II9cqH4Erpe', 'fldZjfxnENfLIJpzG'];
 const REG_WRITE = ['fldIFUxv4vB0WHb63', 'fldjtj1MRoqJDl32e', 'fldfkqPrjBLHn8bve', 'fldmLe18tpTrsBqjU', 'fldZuTFQlv4OGlK4b', 'fldociuEcgRvHyERC', 'fldee4jj5m3NEdXB7', 'fldU7D2ngw3UhFLrt', 'fldVO5mxqJrAjGdyv', 'fld52sdBnQBkbkbov', 'fldDuNjSVTjYSPflP', 'fldUsIrhfylzAbfwJ'];
 
 class Fail extends Exception {
@@ -243,7 +249,7 @@ function mustAdmin(array $u): void { if (!isAdmin($u)) throw new Fail(403, 'forb
 // Een verkoper mag alleen zijn eigen orders zien en wijzigen
 function mustOwn(array $u, ?array $fields): void {
   if (alleOrders($u)) return;
-  if (!$fields || ($fields[O['verkoperId']] ?? null) !== $u['id']) throw new Fail(403, 'forbidden', 'Deze order is van een andere verkoper.');
+  if (!$fields || (($fields[O['verkoperId']] ?? null) !== $u['id'] && !waarneemt($u, $fields))) throw new Fail(403, 'forbidden', 'Deze order is van een andere verkoper.');
 }
 // Geschiedenis bij wijzigingen van getekende orders: oude waarden en oude PDF's bewaren, niets gaat verloren
 const HIST = ['wijzigingen' => 'fld4YG1SQMDZ0z1zq', 'oudeVersies' => 'fldfkGmRYq5fq8zBm'];
@@ -587,10 +593,16 @@ $ACTIONS = [
   // Mijn orders: een verkoper krijgt alleen zijn eigen orders; een beheerder kan "alle" vragen
   'listOrders' => function ($p, $u) {
     $alles = !empty($p['all']) && alleOrders($u);
-    $filter = $alles ? null : ($u['id'] ? '{Verkoper ID}=' . str($u['id']) : '{Verkoper ID}=""');
+    // Eigen orders, plus de orders die iemand tijdelijk waarneemt (verlopen waarnemingen vallen weg)
+    $filter = $alles ? null : ($u['id'] ? 'OR({Verkoper ID}=' . str($u['id']) . ',{Waarnemer ID}=' . str($u['id']) . ')' : '{Verkoper ID}=""');
     $q = ['pageSize' => 60, 'maxRecords' => 60, 'fields[]' => ORD_READ, 'sort[0][field]' => 'Aangemaakt', 'sort[0][direction]' => 'desc'];
     if ($filter) $q['filterByFormula'] = $filter;
-    return ['records' => lijst(T['ord'], $q)];
+    $records = lijst(T['ord'], $q);
+    if (!$alles && $u['id']) $records = array_values(array_filter($records, function ($r) use ($u) {
+      $f = (array) $r['cellValuesByFieldId'];
+      return ($f[O['verkoperId']] ?? null) === $u['id'] || waarneemt($u, $f);
+    }));
+    return ['records' => $records];
   },
 
   // ---------- beheer ----------
@@ -645,6 +657,31 @@ $ACTIONS = [
     $rec = at('PATCH', T['vk'] . '/' . $id, ['body' => ['fields' => [VK['code'] => newCode(), VK['codeDatum'] => nuIso()], 'returnFieldsByFieldId' => true]]);
     wisUserCache();
     return ['seller' => sellerOut(out($rec))];
+  },
+
+  // Order tijdelijk aan een andere verkoper geven, of terugnemen ('naar' leeg)
+  'adminOverdragen' => function ($p, $u) {
+    mustAdmin($u);
+    $id = $p['id'] ?? null;
+    $r = getOrder($u, $id);
+    $f = $r['fields'] ?? [];
+    $naar = $p['naar'] ?? null;
+    $wn = ['id' => null, 'naam' => null, 'tot' => null];
+    if ($naar) {
+      if (!isRec($naar)) throw new Fail(400, 'bad_request', 'Ongeldige verkoper.');
+      if ($naar === ($f[O['verkoperId']] ?? null)) throw new Fail(400, 'bad_request', 'Dit is al de verkoper van de order.');
+      $gev = lijst(T['vk'], ['filterByFormula' => 'RECORD_ID()=' . str($naar), 'maxRecords' => 1, 'fields[]' => [VK['naam'], VK['actief']]]);
+      $v = $gev ? (array) $gev[0]['cellValuesByFieldId'] : [];
+      if (empty($v[VK['actief']])) throw new Fail(400, 'bad_request', 'Deze verkoper bestaat niet of is niet actief.');
+      $tot = is_string($p['tot'] ?? null) ? $p['tot'] : '';
+      if ($tot !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tot) || $tot < vandaag())) throw new Fail(400, 'bad_request', 'Kies een einddatum vanaf vandaag, of laat hem leeg.');
+      $wn = ['id' => $naar, 'naam' => (string) ($v[VK['naam']] ?? ''), 'tot' => $tot !== '' ? $tot : null];
+    } elseif (empty($f[WN['id']])) throw new Fail(400, 'bad_request', 'Deze order wordt niet waargenomen.');
+    $wat = $wn['id'] ? 'tijdelijk overgedragen aan ' . $wn['naam'] . ($wn['tot'] ? ' t/m ' . $wn['tot'] : '') : 'teruggenomen van ' . (($f[WN['naam']] ?? '') ?: 'waarnemer');
+    $regel = nlTijd() . ' · ' . $u['naam'] . ': ' . $wat;
+    $veld = trim($regel . "\n" . ($f[HIST['wijzigingen']] ?? ''));
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [WN['id'] => $wn['id'], WN['naam'] => $wn['naam'], WN['tot'] => $wn['tot'], HIST['wijzigingen'] => mb_substr($veld, 0, 90000)]]]);
+    return ['ok' => true, 'waarnemer' => $wn];
   },
 
   'adminDeleteSeller' => function ($p, $u) {
