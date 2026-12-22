@@ -47,7 +47,14 @@ const MIN_MARGE = 0.35;
 const KORTING_VELD = 'fldE4mhMCb9lhqYY2';
 const O = ['verkoper' => 'fld6xoOuZha6Yexij', 'verkoperId' => 'fldPd1GRu4Kd2vjQS', 'status' => 'fldhkfLpjUt04onwS', 'exactId' => 'fld39NWuhp7DKmrus'];
 // Velden voor het beheer-dashboard (geen handtekening of formulierdata: die zijn groot)
-const ORD_ADMIN = ['fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
+// Alle beslissingen over goedkeuring; alleen de server schrijft dit veld
+const GK_HIST = 'fldBwh2x4hmbtlEWl';
+function histRegel($oud, string $wat, $marge, $opm): string {
+  $d = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('d-m-Y H:i');
+  $regel = implode(' | ', array_filter([$d, $wat, is_int($marge) || is_float($marge) ? 'marge ' . number_format($marge * 100, 1, ',', '') . '%' : '', trim((string)preg_replace('/\s+/u', ' ', (string)($opm ?? '')))], fn($x) => $x !== ''));
+  return mb_substr(implode("\n", array_filter([(string)($oud ?? ''), $regel], fn($x) => $x !== '')), -5000);
+}
+const ORD_ADMIN = [GK_HIST, 'fldPh2hoNWj25e4CZ', 'fldZw5cPoH0mAxyoR', 'fldd1qrripmYD4ipI', 'fldXG6abccDsMUKD2', 'fldYfSwgxFjcZtXUt', 'fld54kzLI9JV676mZ', 'fldr72EvSG7cQGvJi', 'fldZml0moCee9wDm4', 'fldrI2vyYjR0uCEJw', 'fldhkfLpjUt04onwS', 'fldYdNEpk7qan0wif', 'fldAI9KgGanil4f17', 'fld6xoOuZha6Yexij', 'fldPd1GRu4Kd2vjQS', 'fldNzctp3jsuKfwdJ', 'fldljWPPlsWoqx5Ks', 'fldKWzFZQJnjofO6z', 'fldXZMwv3gWFbZUmv', 'fld5HHPPO2QaKZMUn', 'flda28DE4BREpa9wj', 'fldJGMRSo3a1AXQHm', 'fld3DgCfcj4TUOwyw', 'fldZjfxnENfLIJpzG', 'fldFIVEt6LnU38Rrm', 'fldPv2MVjO8CGYNAx'];
 const REL_FIELDS = ['fldcuASIPQCUQei30', 'fldhPuYjCpknPiYF5', 'fldT8we6MEL43xbWY', 'fldC0989e2hSnyG0q', 'fldBbEI9mqzDExPbZ', 'fld0V1vNSde0OdAxr', 'fldsWFkhGBxRSpofv'];
 const ART_FIELDS = ['fldrHdHMKvcA6PX4I', 'fldonc2CQ6CNu6UHI', 'fldf6c1D4Ebqx4zdY', 'fld66bhS7SRJYI39U', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fldNnCssSRAIMsf2s',
   'fldNms45idhAUF0Io', 'fld5fXIftmkG98ewX', 'fldQjiD72IDUhxHO6', 'fldhTaQuBGOBGlgb5', 'fldO0wZTFrXeiw5ua']; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
@@ -396,7 +403,7 @@ $ACTIONS = [
         $totp = $p['totp'] ?? null;
         $door = $totp ? totpBeheerder($totp) : null;
         if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de manager klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van het management nodig.');
-        $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $mOk ? $m : 0; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso();
+        $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $mOk ? $m : 0; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso(); $f[GK_HIST] = histRegel($g[GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $m, '');
       }
     }
     // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
@@ -510,7 +517,7 @@ $ACTIONS = [
     staat(function ($s) use ($key) { unset($s['pinFails'][$key]); return [$s, null]; });
     $m = $r['fields'][MARGE_VELD] ?? null;
     $marge = is_int($m) || is_float($m) ? $m : 0;
-    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Goedgekeurd', GK['marge'] => $marge, GK['door'] => $door . ' (code)', GK['op'] => nuIso(), GK['reden'] => $reden, GK['reactie'] => null]]]);
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Goedgekeurd', GK['marge'] => $marge, GK['door'] => $door . ' (code)', GK['op'] => nuIso(), GK['reden'] => $reden, GK['reactie'] => null, GK_HIST => histRegel($r['fields'][GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $r['fields'][MARGE_VELD] ?? null, $reden)]]]);
     return ['ok' => true, 'goedkeuring' => ['status' => 'Goedgekeurd', 'marge' => $marge, 'door' => 'management']];
   },
 
@@ -522,6 +529,7 @@ $ACTIONS = [
     $reactie = mb_substr(trim(jsString($p['reactie'] ?? '')), 0, 300);
     $fields = [GK['status'] => $besluit, GK['door'] => $u['naam'], GK['op'] => nuIso(), GK['reactie'] => $reactie !== '' ? $reactie : null];
     if ($besluit === 'Goedgekeurd') $fields[GK['marge']] = isNum($r['fields'][MARGE_VELD] ?? null) ? $r['fields'][MARGE_VELD] : 0;
+    $fields[GK_HIST] = histRegel($r['fields'][GK_HIST] ?? null, $besluit . ' door ' . $u['naam'], $r['fields'][MARGE_VELD] ?? null, $reactie);
     at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => $fields]]);
     return ['ok' => true];
   },

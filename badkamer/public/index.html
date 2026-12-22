@@ -652,6 +652,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .gk .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#DDF2E4;color:var(--green);flex:none}
 .gk div{display:grid;gap:2px}.gk small{font-size:13px;color:var(--label2)}.gk-t{display:grid;gap:2px}
 .gk-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.gk-acts .of{color:var(--label3);font-size:13px}
+.gkh{margin-top:4px;font-size:13px}.gkh summary{cursor:pointer;color:var(--label2)}.gkh.af summary{color:var(--red);font-weight:500}.gkh small{display:block;color:var(--label2);white-space:normal;margin-top:2px}
 .gk .gk-acts{display:flex}.otp{position:relative;display:inline-block;cursor:text}
 .otp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;padding:0;caret-color:transparent}
 .otp-b{display:flex!important;gap:8px}.otp-b i{width:44px;height:54px;border:1.5px solid var(--hair);border-radius:12px;background:var(--bg);display:grid;place-items:center;font:600 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal;color:var(--label);transition:border-color .15s,box-shadow .15s}
@@ -2269,7 +2270,7 @@ async function loadBeheer(){
     ADM.orders=(o.records||[]).map(r=>{const c=k=>cell(r,ORDA[k]);const pk=(c("pakket")||[])[0];
       return {id:r.id,nr:c("nr")??null,naam:c("naam")||"",status:selName(c("status"))||"",tot:Number(c("tot")||0),datum:c("datum")||String(c("aangemaakt")||r.createdTime||"").slice(0,10),
         verkoper:c("verkoper")||"",vid:c("vid")||"",marge:c("marge")??null,margeEur:c("margeEur")??null,pakket:pakCode[typeof pk==="string"?pk:pk?.id]||(String(r.cellValuesByFieldId?.fldZml0moCee9wDm4||"").match(/^Badkamer ([ABC])\b/)||[])[1]||"",later:c("later")||"",
-        gk:selName(cell(r,"fldPh2hoNWj25e4CZ"))||"",gkReden:cell(r,"fld54kzLI9JV676mZ")||"",gkDoor:cell(r,"fldd1qrripmYD4ipI")||"",gkMarge:cell(r,"fldZw5cPoH0mAxyoR")??null,
+        gk:selName(cell(r,"fldPh2hoNWj25e4CZ"))||"",gkReden:cell(r,"fld54kzLI9JV676mZ")||"",gkDoor:cell(r,"fldd1qrripmYD4ipI")||"",gkMarge:cell(r,"fldZw5cPoH0mAxyoR")??null,gkHist:cell(r,"fldBwh2x4hmbtlEWl")||"",
         exact:selName(c("exact"))||"",exactMelding:c("exactMelding")||"",pdf:(c("pdf")||[])[0]||null,mail:selName(c("mail"))||"",plaats:c("plaats")||""}});
     ADM.sellers=s.sellers||[];ADM.state="done";
   }catch(e){ADM.state="error";ADM.err=errText(e)}
@@ -2333,7 +2334,7 @@ function bDash(){
     ${[[ADM.orders.filter(o=>o.gk==="Aangevraagd"&&o.status==="Concept").length,"Wacht op goedkeuring","err"],[fout.length,"Exact gaf een fout","err"],[wacht.length,"Wacht op ordernummer uit Exact",""],[geenPdf.length,"Ordernummer, maar nog geen PDF bij de order",""],[later.length,"Klant kiest nog onderdelen later",""]].map(([n,t,c])=>`<button class="arow ${n&&c?c:""}" data-act="bordersfilter" data-f="${esc(t)}" ${n?"":"disabled"}><b class="num">${n}</b><span>${t}</span></button>`).join("")}</div></div>`;
   const wachtGk=ADM.orders.filter(o=>o.gk==="Aangevraagd"&&o.status==="Concept");
   const gkLijst=wachtGk.length?`<div class="cbox gkbox"><div class="ch-head"><b>Goedkeuring nodig (${wachtGk.length})</b><span>Marge onder 35%. De verkoper kan pas plaatsen na jouw akkoord.</span></div>
-    ${wachtGk.map(o=>`<div class="gkrow"><div class="gkr-t"><b>${esc(o.naam||"Zonder naam")}</b><span>${esc(sellerName(o))} · ${eur(o.tot)} · marge <span class="mdot" data-lvl="${mLvl(o.marge)}"></span>${o.marge==null?"—":pct(o.marge)}</span>${o.gkReden?`<small>“${esc(o.gkReden)}”</small>`:""}</div>
+    ${wachtGk.map(o=>`<div class="gkrow"><div class="gkr-t"><b>${esc(o.naam||"Zonder naam")}</b><span>${esc(sellerName(o))} · ${eur(o.tot)} · marge <span class="mdot" data-lvl="${mLvl(o.marge)}"></span>${o.marge==null?"—":pct(o.marge)}</span>${o.gkReden?`<small>“${esc(o.gkReden)}”</small>`:""}${gkHistBlok(o)}</div>
       <div class="gkr-a"><button class="btn sm primary" data-gk="Goedgekeurd" data-gkid="${o.id}">Goedkeuren</button><button class="btn sm ghost danger" data-gk="Afgewezen" data-gkid="${o.id}">Afwijzen</button></div></div>`).join("")}</div>`:"";
   return `${gkLijst}${perChips()}
     <div class="kpis">${kpi("Omzet getekend",eur(st.som),`${st.n} order${st.n===1?"":"s"}`)}${kpi("Gemiddelde order",st.n?eur(st.gem):"—","incl. btw")}
@@ -2371,6 +2372,9 @@ function bVerkopers(){
 }
 function sfInp(k,label,v,o={}){return `<div class="fld ${o.full?"full":""}"><div class="fl"><input class="in" id="sf-${k}" type="${o.type||"text"}" value="${esc(v||"")}" placeholder=" " autocomplete="off"><label for="sf-${k}">${label}${o.req?" <b>*</b>":""}${o.opt?" <em>· optioneel</em>":""}</label></div></div>`}
 const nlDateTime=s=>{const d=new Date(s);return d.toLocaleDateString("nl-NL",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})};
+// Sleutelbeslissingen van een order, zodat een eerdere afwijzing zichtbaar blijft
+function gkHistBlok(o){if(!o.gkHist)return "";const titel=o.gk==="Afgewezen"?"Afgewezen":/\| Afgewezen door/.test(o.gkHist)?"Eerder afgewezen":"Goedkeuring";
+  return `<details class="gkh${titel==="Goedkeuring"?"":" af"}"><summary>${titel}</summary>${o.gkHist.split("\n").map(r=>`<small>${esc(r)}</small>`).join("")}</details>`}
 function bOrders(){
   const p=UI.bper||"jaar",v=UI.bvk||"",f=UI.bof||"";
   let list=ADM.orders.filter(o=>inPeriode(o.datum,p)&&(!v||o.vid===v));
@@ -2384,7 +2388,7 @@ function bOrders(){
     ${list.map(o=>`<tr><td class="num">${o.nr?esc(o.nr):o.status==="Getekend"?`<span class="ex ${o.exact==="Fout"?"err":""}" title="${esc(o.exactMelding)}">${o.exact==="Fout"?"Exact: fout":"Wacht"}</span>`:"—"}</td>
       <td><b>${esc(o.naam||"Zonder naam")}</b>${o.plaats?`<span class="muted"> · ${esc(titleCase(o.plaats))}</span>`:""}</td><td>${esc(sellerName(o))}</td><td class="num">${o.datum?nlDate(o.datum):""}</td>
       <td class="r num">${eur(o.tot)}</td><td>${o.marge==null?'<span class="muted">—</span>':`<span class="mdot" data-lvl="${mLvl(o.marge)}"></span><span class="num">${pct(o.marge)}</span>`}</td>
-      <td><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${o.mail==="Verstuurd"?' <span class="muted">· gemaild</span>':""}</td>
+      <td><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${o.mail==="Verstuurd"?' <span class="muted">· gemaild</span>':""}${gkHistBlok(o)}</td>
       <td class="r">${o.pdf?`<a class="btn sm" href="${esc(o.pdf.url)}" target="_blank" rel="noopener">${ic("file")} PDF</a>`:o.status==="Getekend"||o.status==="Concept"?`<button class="btn sm ghost" data-bpdf="${o.id}">${ic("file")} PDF maken</button>`:""}</td></tr>`).join("")||`<tr><td colspan="8" class="muted">Geen orders in deze selectie.</td></tr>`}
     </tbody></table></div>`;
 }

@@ -27,7 +27,14 @@ const GK = { status: "fldPh2hoNWj25e4CZ", marge: "fldZw5cPoH0mAxyoR", door: "fld
 const MARGE_VELD = "fldNzctp3jsuKfwdJ", KORTING_VELD = "fldE4mhMCb9lhqYY2", MIN_MARGE = 0.35;
 const O = { verkoper: "fld6xoOuZha6Yexij", verkoperId: "fldPd1GRu4Kd2vjQS", status: "fldhkfLpjUt04onwS", exactId: "fld39NWuhp7DKmrus" };
 // Velden voor het beheer-dashboard (geen handtekening of formulierdata: die zijn groot)
-const ORD_ADMIN = [GK.status, GK.marge, GK.door, GK.op, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldZml0moCee9wDm4", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fld6xoOuZha6Yexij", "fldPd1GRu4Kd2vjQS", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fldKWzFZQJnjofO6z", "fldXZMwv3gWFbZUmv", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldZjfxnENfLIJpzG", "fldFIVEt6LnU38Rrm", "fldPv2MVjO8CGYNAx"];
+// Alle beslissingen over goedkeuring; alleen de server schrijft dit veld
+const GK_HIST = "fldBwh2x4hmbtlEWl";
+function histRegel(oud, wat, marge, opm) {
+  const d = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(",", "");
+  const regel = [d, wat, typeof marge === "number" ? "marge " + (marge * 100).toFixed(1).replace(".", ",") + "%" : "", String(opm || "").replace(/\s+/g, " ").trim()].filter(Boolean).join(" | ");
+  return [oud, regel].filter(Boolean).join("\n").slice(-5000);
+}
+const ORD_ADMIN = [GK_HIST, GK.status, GK.marge, GK.door, GK.op, GK.reactie, GK.reden, "fldr72EvSG7cQGvJi", "fldZml0moCee9wDm4", "fldrI2vyYjR0uCEJw", "fldhkfLpjUt04onwS", "fldYdNEpk7qan0wif", "fldAI9KgGanil4f17", "fld6xoOuZha6Yexij", "fldPd1GRu4Kd2vjQS", "fldNzctp3jsuKfwdJ", "fldljWPPlsWoqx5Ks", "fldKWzFZQJnjofO6z", "fldXZMwv3gWFbZUmv", "fld5HHPPO2QaKZMUn", "flda28DE4BREpa9wj", "fldJGMRSo3a1AXQHm", "fld3DgCfcj4TUOwyw", "fldZjfxnENfLIJpzG", "fldFIVEt6LnU38Rrm", "fldPv2MVjO8CGYNAx"];
 const REL_FIELDS = ["fldcuASIPQCUQei30", "fldhPuYjCpknPiYF5", "fldT8we6MEL43xbWY", "fldC0989e2hSnyG0q", "fldBbEI9mqzDExPbZ", "fld0V1vNSde0OdAxr", "fldsWFkhGBxRSpofv"];
 const ART_FIELDS = ["fldrHdHMKvcA6PX4I", "fldonc2CQ6CNu6UHI", "fldf6c1D4Ebqx4zdY", "fld66bhS7SRJYI39U", "fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod", "fldwGNsfp08cwG49X", "fldNnCssSRAIMsf2s",
   "fldNms45idhAUF0Io", "fld5fXIftmkG98ewX", "fldQjiD72IDUhxHO6", "fldhTaQuBGOBGlgb5", "fldO0wZTFrXeiw5ua"]; // + zoekcode, extra omschrijving, verkoop-opmerkingen, barcode
@@ -291,7 +298,7 @@ const actions = {
       if (!alGoed) {
         const door = totp ? await totpBeheerder(totp) : null;
         if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de manager klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van het management nodig.");
-        Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: mOk ? m : 0, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString() });
+        Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: mOk ? m : 0, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK_HIST]: histRegel(g[GK_HIST], "Goedgekeurd met code van " + door, m, "") });
       }
     }
     // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
@@ -402,7 +409,7 @@ const actions = {
     }
     pinFails.delete(key);
     const marge = typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
-    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Goedgekeurd", [GK.marge]: marge, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK.reden]: reden, [GK.reactie]: null } } });
+    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Goedgekeurd", [GK.marge]: marge, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK.reden]: reden, [GK.reactie]: null, [GK_HIST]: histRegel(r.fields?.[GK_HIST], "Goedgekeurd met code van " + door, r.fields?.[MARGE_VELD], reden) } } });
     return { ok: true, goedkeuring: { status: "Goedgekeurd", marge, door: "management" } };
   },
 
@@ -412,6 +419,7 @@ const actions = {
     const r = await getOrder(u, id);
     const fields = { [GK.status]: besluit, [GK.door]: u.naam, [GK.op]: new Date().toISOString(), [GK.reactie]: String(reactie || "").trim().slice(0, 300) || null };
     if (besluit === "Goedgekeurd") fields[GK.marge] = typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
+    fields[GK_HIST] = histRegel(r.fields?.[GK_HIST], besluit + " door " + u.naam, r.fields?.[MARGE_VELD], reactie);
     await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields } });
     return { ok: true };
   },
