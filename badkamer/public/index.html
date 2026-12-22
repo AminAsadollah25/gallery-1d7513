@@ -290,6 +290,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .total .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--label2);padding-top:10px;margin-top:6px;border-top:1px solid var(--sep)}
 .total .row+.row{margin-top:0;border-top:0;padding-top:4px}
 .total .row b{color:var(--label);font-weight:600}
+.total .row.term small{display:block;font-size:12.5px}.total .row.term b{white-space:nowrap}
 .flag{justify-self:start;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--orange-soft);color:var(--orange)}
 .flag.ok{background:#E8F5EC;color:var(--green)}
 .sum{display:grid;border:1px solid var(--sep);border-radius:18px;overflow:hidden}
@@ -792,9 +793,10 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",aflPostcode:"",aflHuisnr:"",aflStraat:"",aflPlaats:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",plafond:"",opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",plafond:"",opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null,schema:3},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
+if(S.sig&&!S.pay.schema)S.pay={...S.pay,schema:1};
 let resumePage=null;
 if(!hotD.S&&!["start","orders"].includes(S.page)){resumePage=S.page;S.page="start"}
 let UI={km:!!hotD.km,ordersAll:false,ordersFilter:"Alle"};
@@ -917,6 +919,17 @@ const prijsRegels=()=>[...upgLines(),...meerLines()];
 // Gekozen producten zonder prijs: dan weten we niet of er een meerprijs is
 function sanZonderPrijs(){if(dealCfg().model!=="badkamer"||!pkgChosen())return [];const L=[];
   sanGroups().forEach(([,g])=>g.items.forEach(([key,label])=>{const s=S.san[key];if(s?.mode==="weet"&&!(s.prijs>0))L.push(label)}));return L}
+/* Betaling in drie termijnen (badkamer): € 1.000 bij akkoord, tot 30% binnen 4 weken, de rest vóór de levering */
+const TERMIJN={aan:1000,pct:.3};
+// Al getekende orders van vóór dit schema (pay.schema===1) houden hun eigen aanbetaling, tot de handtekening vervalt
+function metTermijnen(){if(!S.sig)S.pay.schema=3;return S.pay.schema!==1&&alleSecties().some(o=>dealCfg(o).model==="badkamer")}
+const markeerOudSchema=()=>{if(S.sig&&!S.pay.schema)S.pay={...S.pay,schema:1}};
+// 'al' (al betaald) wordt van voren af verrekend
+function termijnen(tot,al){const t1=Math.min(TERMIJN.aan,tot),t2=Math.max(0,r2(tot*TERMIJN.pct-t1));let rest=al||0;
+  return [["Aanbetaling","direct bij akkoord",t1],["Tweede termijn, tot 30% van het totaal","binnen 4 weken na akkoord",t2],["Restbedrag","factuur 14 dagen voor de montage, uiterlijk 2 dagen voor levering",r2(tot-t1-t2)]]
+    .filter(x=>x[2]>0).map(([naam,wanneer,bedrag])=>{const voldaan=Math.min(rest,bedrag);rest=r2(rest-voldaan);return {naam,wanneer,bedrag,voldaan}})}
+const bedragTxt=n=>Number.isInteger(n)?eur(n):eurC(n);
+const termijnNoot=x=>x.voldaan>=x.bedrag?"al betaald":x.voldaan>0?`${bedragTxt(x.voldaan)} al betaald, nog ${bedragTxt(r2(x.bedrag-x.voldaan))} · ${x.wanneer}`:x.wanneer;
 function totals(ov){const md=dealCfg().model,regels=prijsRegels(),ups=r2(regels.reduce((a,l)=>a+l.sum,0)),k=Math.max(0,S.pay.korting||0),lev=levDelta(ov);let p=null,pp=0,base=0,m,ontbreekt=[];
   if(md==="vloer"){const v=vloerCalc();p=v.pak;pp=v.prijs;base=v.kost;const tot=Math.max(0,pp+ups-k);m=base?marge(tot,base+ups):marge(0,0)}
   else if(md==="materiaal"){const mt=matCalc();pp=mt.som;base=mt.kost;const tot=Math.max(0,pp-k);m=base?marge(tot,base):marge(0,0)}
@@ -1083,7 +1096,8 @@ function docModel(){
 function docAll(){const per=perDeel(()=>docModel()),a=actiefIdx(),d=kloon(per[a]),T=totalsAll();
   d.delen=per.map(x=>({deal:x.deal,pakket:x.pakket,toilet:x.toilet,bad:x.bad,upg:x.upg,san:x.san,richtprijs:x.richtprijs,model:x.model,plafond:x.plafond,k:x.tot.k,tot:x.tot.tot}));
   d.deal=per[0].deal;d.later=per.flatMap(x=>x.later);d.richtprijs=per.some(x=>x.richtprijs);
-  d.tot={...d.tot,pp:T.pp,ups:T.ups,k:T.k,tot:T.tot,aan:T.aan,al:T.al,marge:T.m.pct,margeEur:T.m.eur};return d}
+  d.tot={...d.tot,pp:T.pp,ups:T.ups,k:T.k,tot:T.tot,aan:T.aan,al:T.al,marge:T.m.pct,margeEur:T.m.eur};
+  if(metTermijnen()){d.tot.termijnen=termijnen(T.tot,T.al);d.tot.aan=d.tot.termijnen[0]?.bedrag||0}return d}
 // Oudere orders hebben nog geen 'delen': dan is de hele order één deel
 const delenVan=d=>d.delen&&d.delen.length?d.delen:[{deal:d.deal,pakket:d.pakket,toilet:d.toilet,bad:d.bad,upg:d.upg||[],san:d.san||[],richtprijs:d.richtprijs,model:d.model,k:d.tot?.k,tot:d.tot?.tot}];
 // Wat de klant per deel ziet: inhoud en aantallen, geen prijzen per regel
@@ -1272,7 +1286,7 @@ function parseOrder(o){try{const j=JSON.parse(o.json);return j&&j.S?j:null}catch
 function openOrder(id){
   const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j)return;
   S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null});
-  pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;S.page="controle";save();render();window.scrollTo({top:0});
+  markeerOudSchema();pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;S.page="controle";save();render();window.scrollTo({top:0});
 }
 
 /* ================= bijlagen ================= */
@@ -1394,7 +1408,8 @@ function contractHtml(d){const k=d.klant,D=delenVan(d),multi=D.length>1,regel=(a
     ${x.san.length?`<h4>Sanitair en tegels</h4>${lijst(deelSan(x))}`:""}${x.richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}</section>`).join("")}
   ${(d.plan.afspraken||"").trim()?`<section><h3>Afspraken</h3><p>${esc(d.plan.afspraken)}</p></section>`:""}
   ${(d.extra||"").trim()?`<section><h3>Opmerkingen</h3><p>${esc(d.extra)}</p></section>`:""}
-  <section class="ktot">${multi?D.map((x,i)=>regel(esc(deelNaam(x,i)),eur(x.tot),"deel")).join(""):""}<div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}</section>
+  <section class="ktot">${multi?D.map((x,i)=>regel(esc(deelNaam(x,i)),eur(x.tot),"deel")).join(""):""}<div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.termijnen?d.tot.termijnen.map(x=>regel(`${esc(x.naam)}<small>${esc(termijnNoot(x))}</small>`,bedragTxt(x.bedrag))).join("")+(d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""):
+  `${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}`}</section>
   <section><h3>Voorwaarden</h3><p class="kv">${esc(VOORWAARDEN)}</p></section>`}
 function openKov(){const m=$("#kov");m.innerHTML=`<div class="kov-sheet" role="dialog" aria-modal="true" aria-label="Koopovereenkomst"><div class="kov-body">${contractHtml(docAll())}${heeftAandacht()?aandachtHtml():""}</div>
   <div class="kov-foot"><span class="hint">De klant leest de koopovereenkomst en geeft daarna akkoord.</span><button class="btn ghost" data-act="kovsluit">Sluiten</button><button class="btn primary" data-act="kovakkoord"${heeftAandacht()?" disabled":""}>${ic("check")} Akkoord</button></div></div>`;
@@ -1448,9 +1463,11 @@ function buildPdf(doc,nr,sig,status){
   // totaal
   y+=8;ensure(34);pdf.setFillColor(43,46,51);pdf.roundedRect(M,y,CW,30,3,3,"F");
   txt("TOTAAL INCL. BTW",M+7,y+8,{b:1,size:8.5,c:[174,182,194]});txt(peur(doc.tot.tot),M+7,y+20,{b:1,size:22,c:[244,246,248]});
-  const rr=[...(doc.tot.aan?[["Aanbetaling",peur(doc.tot.aan)]]:[]),...(doc.tot.al?[["Al betaald",peur(doc.tot.al)]]:[]),...(doc.tot.aan||doc.tot.al?[["Restbedrag",peur(Math.max(0,doc.tot.tot-Math.max(doc.tot.aan,doc.tot.al)))]]:[])];
+  const tm=doc.tot.termijnen;
+  const rr=tm?(doc.tot.al?[["Al betaald",peur(doc.tot.al)],["Nog te betalen",peur(Math.max(0,doc.tot.tot-doc.tot.al))]]:[]):[...(doc.tot.aan?[["Aanbetaling",peur(doc.tot.aan)]]:[]),...(doc.tot.al?[["Al betaald",peur(doc.tot.al)]]:[]),...(doc.tot.aan||doc.tot.al?[["Restbedrag",peur(Math.max(0,doc.tot.tot-Math.max(doc.tot.aan,doc.tot.al)))]]:[])];
   rr.forEach(([a,b],i)=>{txt(a,W-M-48,y+9+i*6.5,{size:9,c:[174,182,194]});txt(b,W-M-7,y+9+i*6.5,{b:1,size:10,c:[244,246,248],align:"right"})});
   y+=38;
+  if(tm){head("Betaling");tm.forEach(x=>{row(x.naam,pdfText(bedragTxt(x.bedrag)),{b:1});para(termijnNoot(x),{size:9,c:muted,w:CW-40});y+=2});y+=3}
   // voorwaarden
   para(VOORWAARDEN,{size:8,c:muted});
   // ondertekening
@@ -1755,8 +1772,9 @@ function pPlanning(){const oud=S.plan.uitvoer&&!isDatum(S.plan.uitvoer)?S.plan.u
   <div class="fld intern"><label class="lb" for="f-intern">Interne opmerkingen <em>niet voor de klant</em></label>
   <textarea class="in" id="f-intern" data-bind="plan.intern" placeholder="Bijv. klant twijfelt over kolomkast, bellen na meetafspraak." style="min-height:110px">${esc(S.plan.intern)}</textarea></div>`}
 function totalCard(t){return `<div class="total"><span class="k">Totaal incl. btw ${margeBtn(t)}</span><span class="v num" data-count="${t.tot}">${eur(t.tot)}</span>
-  ${t.aan?`<div class="row"><span>Aanbetaling</span><b class="num">${eur(t.aan)}</b></div>`:""}
-  ${t.aan?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}</div>`}
+  ${metTermijnen()?termijnen(t.tot,t.al).map(x=>`<div class="row term"><span>${x.naam}<small>${termijnNoot(x)}</small></span><b class="num">${bedragTxt(x.bedrag)}</b></div>`).join(""):
+  `${t.aan?`<div class="row"><span>Aanbetaling</span><b class="num">${eur(t.aan)}</b></div>`:""}
+  ${t.aan?`<div class="row"><span>Restbedrag, uiterlijk 2 dagen voor levering</span><b class="num">${eur(Math.max(0,t.tot-Math.max(t.aan,t.al)))}</b></div>`:""}`}</div>`}
 /* Prijs voor de klant: alleen bij Toilet renovatie (die heeft nog geen pakketprijs). Badkamer rekent zelf: pakket + regels. */
 const prijsPad=i=>i===actiefIdx()?"klant.budget":`secties.${i<actiefIdx()?i:i-1}.budget`;
 function prijsBlok(){const L=alleSecties(),a=actiefIdx(),multi=L.length>1;
@@ -1775,13 +1793,13 @@ function eindHint(t,te){const b=brutoPrijs(t);if(!(b>0))return dealCfg().model==
   return `Prijs zonder korting: ${eur(b)}. Vul in wat de klant betaalt; de korting rekent het formulier uit.`}
 function pBetaling(){const t=totals(),k=S.klant;
   if(meerdereDelen())return `${prijsBlok()}${delenLijst()}${totalCard(totalsAll())}
-  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?eindInp(totals()):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
+  <div class="form">${metTermijnen()?"":inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt, voor de hele order."})}${margeOpen()?eindInp(totals()):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`;
   return `${prijsBlok()}<div class="block"><span class="block-t">Opbouw</span><div class="lines">
     <div class="ln"><span>${esc(t.p?pFull(t.p):"Pakket")}</span><span class="num">${eur(t.pp)}</span></div>
     ${prijsRegels().map(l=>`<div class="ln"><span>${esc(l.label||(l.qty>1?l.qty+" × ":"")+l.u.naam)}</span><span class="num">${eur(l.sum)}</span></div>`).join("")}
     ${t.k?`<div class="ln disc"><span>Korting</span><span class="num">−${eur(t.k)}</span></div>`:""}</div></div>
   ${totalCard(t)}
-  <div class="form">${inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt."})}${margeOpen()?eindInp(t):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`}
+  <div class="form">${metTermijnen()?"":inp("pay.custom","Aanbetaling",{type:"number",num:1,euro:1,opt:1,hint:"Het bedrag dat je met de klant afspreekt."})}${margeOpen()?eindInp(t):""}${inp("pay.alBetaald","Al betaald in showroom",{type:"number",num:1,euro:1,opt:1})}</div>`}
 function pControle(){
   const k=S.klant,t=totals(),st=sanStats(),mC=missing("Concept"),mG=missing("Getekend");
   const sanVol=docModel().san.map(x=>`${x.label}: ${x.later?"kiest later":[x.naam||x.code||"gekozen",(x.aantal>1?x.aantal+"×":"")].filter(Boolean).join(" ")}${x.opm?" · "+x.opm:""}`);
