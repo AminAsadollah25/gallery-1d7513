@@ -1650,12 +1650,11 @@ function runProdSearch(key,q,type){
   if(q.length<2||!data.live){psearch[key]={state:"idle",items:[]};renderSug(key);return}
   psearch[key]={state:"loading",items:psearch[key]?.items||[]};renderSug(key);
   ptimer[key]=setTimeout(async()=>{const seq=pseq[key]=(pseq[key]||0)+1;
-    try{const p=await api("searchArtikel",{q});
+    try{const p=await api("searchArtikel",{q,groep:type});
       if(pseq[key]!==seq)return;
-      const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&["Sanitair","Tegels"].includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),merk:merkUitTekst(cell(r,ART.oms)),groep:cell(r,ART.groep),
+      const items=(p?.records||[]).filter(r=>!cell(r,ART.weg)&&(type?[type]:["Sanitair","Tegels"]).includes(cell(r,ART.groep))).map(r=>({id:r.id,code:String(cell(r,ART.code)||""),oms:String(cell(r,ART.oms)||""),merk:merkUitTekst(cell(r,ART.oms)),groep:cell(r,ART.groep),
         prijs:cell(r,ART.prijs)>0?r2(cell(r,ART.prijs)*BTW_FACTOR*opslagF()):null,kost:cell(r,ART.kost)>0?r2(cell(r,ART.kost)*BTW_FACTOR*opslagF()):null,per:cell(r,ART.per)||cell(r,ART.eenheid)||"",
         m2pak:Number(cell(r,ART.m2pak))>0?Number(cell(r,ART.m2pak)):m2UitTekst(cell(r,ART.opm)+"\n"+cell(r,ART.extra)),zoek:String(cell(r,ART.zoek)||""),extra:String(cell(r,ART.extra)||""),opm:String(cell(r,ART.opm)||""),barcode:String(cell(r,ART.barcode)||"")}));
-      items.sort((x,y)=>(y.groep===type)-(x.groep===type));
       psearch[key]={state:"done",items,toon:8};
     }catch(err){if(pseq[key]!==seq)return;psearch[key]={state:"error",items:[],err:errText(err)}}
     renderSug(key)},300);

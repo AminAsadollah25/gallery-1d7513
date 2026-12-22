@@ -372,7 +372,10 @@ $ACTIONS = [
     if (!$ts || mb_strlen(implode('', $ts)) < 2) return ['records' => []];
     // Zoeken in code, omschrijving, zoekcode, extra omschrijving en barcode; tot 100 resultaten
     $hay = 'LOWER({Code}&" "&{Omschrijving}&" "&{Zoekcode}&" "&{Extra omschrijving}&" "&{Barcode})';
-    return ['records' => lijst(T['art'], ['filterByFormula' => 'AND(NOT({Verwijderd in Exact}),OR({Artikelgroep}="Sanitair",{Artikelgroep}="Tegels"),' . allIn($hay, $ts) . ')', 'maxRecords' => 100, 'fields[]' => ART_FIELDS])];
+    // Alleen de groep van het onderdeel (geen tegels onder Bad); zonder groep beide
+    $g = $p['groep'] ?? null;
+    $inGroep = in_array($g, ['Sanitair', 'Tegels'], true) ? '{Artikelgroep}="' . $g . '"' : 'OR({Artikelgroep}="Sanitair",{Artikelgroep}="Tegels")';
+    return ['records' => lijst(T['art'], ['filterByFormula' => 'AND(NOT({Verwijderd in Exact}),' . $inGroep . ',' . allIn($hay, $ts) . ')', 'maxRecords' => 100, 'fields[]' => ART_FIELDS])];
   },
 
   'saveOrder' => function ($p, $u) {

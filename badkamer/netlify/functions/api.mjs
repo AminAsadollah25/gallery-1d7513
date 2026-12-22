@@ -265,12 +265,14 @@ const actions = {
     return { records };
   },
 
-  searchArtikel: async ({ q }) => {
+  searchArtikel: async ({ q, groep }) => {
     const ts = terms(q);
     if (!ts.length || ts.join("").length < 2) return { records: [] };
     // Zoeken in code, omschrijving, zoekcode, extra omschrijving en barcode; tot 100 resultaten
     const hay = `LOWER({Code}&" "&{Omschrijving}&" "&{Zoekcode}&" "&{Extra omschrijving}&" "&{Barcode})`;
-    const records = await list(T.art, { filterByFormula: `AND(NOT({Verwijderd in Exact}),OR({Artikelgroep}="Sanitair",{Artikelgroep}="Tegels"),${allIn(hay, ts)})`, maxRecords: 100, "fields[]": ART_FIELDS });
+    // Alleen de groep van het onderdeel (geen tegels onder Bad); zonder groep beide
+    const inGroep = ["Sanitair", "Tegels"].includes(groep) ? `{Artikelgroep}="${groep}"` : `OR({Artikelgroep}="Sanitair",{Artikelgroep}="Tegels")`;
+    const records = await list(T.art, { filterByFormula: `AND(NOT({Verwijderd in Exact}),${inGroep},${allIn(hay, ts)})`, maxRecords: 100, "fields[]": ART_FIELDS });
     return { records };
   },
 
