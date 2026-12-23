@@ -1580,7 +1580,11 @@ function openKov(){const m=$("#kov");m.innerHTML=`<div class="kov-sheet" role="d
 function sluitKov(){const m=$("#kov");m.classList.remove("open");document.body.classList.remove("locked");setTimeout(()=>{if(!m.classList.contains("open")){m.hidden=true;m.innerHTML=""}},250)}
 
 /* ================= PDF koopovereenkomst ================= */
-function pdfText(s){return String(s??"").replace(/[  ]/g," ").replace(/−/g,"-").replace(/[“”]/g,'"')}
+// Het standaardlettertype van de PDF kent alleen West-Europese tekens: Ş, ł, ğ enz. worden de letter zonder teken (anders komt de naam verminkt in het contract)
+const PDF_EXTRA="€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ",PDF_LETTER={"ı":"i","Ł":"L","ł":"l","Đ":"D","đ":"d","Ħ":"H","ħ":"h","✓":"v"};
+function pdfTeken(c){if(PDF_EXTRA.includes(c))return c;if(PDF_LETTER[c])return PDF_LETTER[c];
+  const b=c.normalize("NFD").replace(/\p{M}/gu,"");if(b&&!/[^\x00-\xFF]/.test(b))return b;return /[\p{L}\p{N}]/u.test(c)?"?":""}
+function pdfText(s){return String(s??"").replace(/[  ]/g," ").replace(/−/g,"-").replace(/[“”]/g,'"').normalize("NFC").replace(/[^\x00-\xFF]/gu,pdfTeken)}
 const peur=n=>pdfText(eur(n));
 function buildPdf(doc,nr,sig,status){
   const J=window.jspdf?.jsPDF;if(!J)throw new Error("nolib");
@@ -1605,13 +1609,13 @@ function buildPdf(doc,nr,sig,status){
   // klant + project
   head("Klant en project");
   const k=doc.klant,colW=CW/2-4,y0=y;
-  const kv=(rows,x)=>{let yy=y0;rows.filter(r=>r[1]).forEach(([a,b])=>{txt(a,x,yy,{size:8.5,c:muted});const ls=pdf.splitTextToSize(pdfText(b),colW-28);pdf.setFont("helvetica","normal");pdf.setFontSize(10);color(ink);pdf.text(ls,x+28,yy);yy+=Math.max(1,ls.length)*4.3+1.2});return yy};
+  const kv=(rows,x)=>{let yy=y0;rows.filter(r=>r[1]).forEach(([a,b])=>{txt(a,x,yy,{size:8.5,c:muted});pdf.setFont("helvetica","normal");pdf.setFontSize(10);const ls=pdf.splitTextToSize(pdfText(b),colW-28);color(ink);pdf.text(ls,x+28,yy);yy+=Math.max(1,ls.length)*4.3+1.2});return yy};
   const y1=kv([["Naam",k.naam],["Adres",k.adres],["Postcode",[k.postcode,k.plaats].filter(Boolean).join("  ")],["Telefoon",[k.tel1,k.tel2].filter(Boolean).join(" / ")],["E-mail",k.email],["ID-nummer",k.idnr],["Afleveradres",k.afleverIdem?"Idem":k.aflever]],M);
   const D=delenVan(doc),multi=D.length>1;
   const y2=kv([[multi?"Delen":"Deal",D.map(x=>x.deal).join(" + ")],["Pakket",D.map(x=>x.pakket?.naam).filter(Boolean).join(" / ")],["Woning",[k.woningtype,k.woningtype==="Appartement"&&k.verdieping?"verdieping "+k.verdieping:"",k.woningtype==="Appartement"&&k.lift?(k.lift==="Ja"?"met lift":"zonder lift"):""].filter(Boolean).join(", ")],["Parkeren",k.parkeren?k.parkeren+(k.parkeren==="Betaald parkeren"&&k.parkeerkosten?" ("+parkTxt(k.parkeerkosten)+", wordt doorberekend aan de klant)":""):""],["Uitvoering",doc.plan.uitvoer]],M+CW/2+4);
   y=Math.max(y1,y2);
   // per deel: inhoud en aantallen, geen prijzen per regel (de klant ziet alleen het bedrag per deel en het totaal)
-  const row=(a,b,o={})=>{const ls=pdf.splitTextToSize(pdfText(a),CW-40);ensure(ls.length*4.4+2);pdf.setFont("helvetica",o.b?"bold":"normal");pdf.setFontSize(10);color(o.c||ink);pdf.text(ls,M,y);txt(b,W-M,y,{b:o.b,c:o.c2||o.c||ink,align:"right"});y+=ls.length*4.4+1.6};
+  const row=(a,b,o={})=>{pdf.setFont("helvetica",o.b?"bold":"normal");pdf.setFontSize(10);const ls=pdf.splitTextToSize(pdfText(a),CW-40);ensure(ls.length*4.4+2);color(o.c||ink);pdf.text(ls,M,y);txt(b,W-M,y,{b:o.b,c:o.c2||o.c||ink,align:"right"});y+=ls.length*4.4+1.6};
   D.forEach((x,i)=>{head(multi?deelNaam(x,i):"Werkzaamheden en opties");
     deelRegels(x).forEach(r=>{row(r.t,r.r||"",{c2:r.r==="inbegrepen"?blue:ink});if(r.noot){para(r.noot,{size:9,c:muted,w:CW-40});y+=1}});
     if(x.san.length){y+=2;ensure(10);txt("Sanitair en tegels",M,y,{b:1,size:9,c:muted});y+=5;
