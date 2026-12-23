@@ -649,6 +649,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .dlg{width:min(420px,100%)}.dlg-body{padding:24px;display:grid;gap:12px}.dlg-body h3{margin:0;font-size:20px}.dlg-body p{margin:0;color:var(--label2);font-size:15px}
 .stp.Geannuleerd{background:#fdecec;color:#a51d1b}.olt small.ann{display:block;font-size:12px;color:var(--label2);margin-top:2px;max-width:220px}
 .olt .btn.hist{display:block;height:auto;font-size:12px;margin-top:4px;padding:2px 0}.hist-pdf{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.hist-log{max-height:45vh;overflow:auto}.hist-log p{font-size:13px;padding:8px 0;border-bottom:1px solid var(--hair);margin:0;overflow-wrap:anywhere}
+.ann-fee{margin:4px 0 14px;padding:12px 14px;border:1px solid var(--hair);border-radius:12px}.ann-fee b{display:block;font-size:15px}.ann-fee small{display:block;font-size:12.5px;color:var(--label2);margin-top:2px}
 .olt small.wn{display:block;font-size:12px;color:var(--accent);margin-top:2px}.dlg-body label.lb{margin-bottom:-6px}
 .in.pin{font-size:24px;letter-spacing:.4em;text-align:center;font-family:var(--fm)}
 .gk{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px solid #F3D7A3;background:var(--orange-soft)}.gk.af{border-color:#F5C2C7;background:var(--red-soft)}.gk.bad{box-shadow:0 0 0 3px var(--red-soft);border-color:var(--red)}
@@ -2351,7 +2352,7 @@ let rsz;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout((
 /* ================= beheer (alleen beheerders) ================= */
 const laadQr=()=>window.QRCode?Promise.resolve():new Promise(ok=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";sc.onload=ok;sc.onerror=ok;document.head.appendChild(sc)});
 const ADM={state:"idle",orders:[],sellers:[],err:null,edit:null,nieuw:false,msg:null,busy:false};
-const ORDA={nr:"fldr72EvSG7cQGvJi",naam:"fldrI2vyYjR0uCEJw",status:"fldhkfLpjUt04onwS",tot:"fldYdNEpk7qan0wif",datum:"fldAI9KgGanil4f17",verkoper:"fld6xoOuZha6Yexij",vid:"fldPd1GRu4Kd2vjQS",marge:"fldNzctp3jsuKfwdJ",margeEur:"fldljWPPlsWoqx5Ks",pakket:"fldKWzFZQJnjofO6z",later:"fldXZMwv3gWFbZUmv",exact:"fld5HHPPO2QaKZMUn",exactMelding:"flda28DE4BREpa9wj",pdf:"fldJGMRSo3a1AXQHm",mail:"fld3DgCfcj4TUOwyw",plaats:"fldZjfxnENfLIJpzG",wnId:"fldDlDwkBMINCymJp",wnNaam:"fldmDLWPPtot8KfKI",wnTot:"fldTU4D0JWh6Ha5Px",ann:"fldaDZos27BFm5zAY",log:"fld4YG1SQMDZ0z1zq",oud:"fldfkGmRYq5fq8zBm",aangemaakt:"fldFIVEt6LnU38Rrm",deal:"fldPv2MVjO8CGYNAx"};
+const ORDA={nr:"fldr72EvSG7cQGvJi",naam:"fldrI2vyYjR0uCEJw",status:"fldhkfLpjUt04onwS",tot:"fldYdNEpk7qan0wif",datum:"fldAI9KgGanil4f17",verkoper:"fld6xoOuZha6Yexij",vid:"fldPd1GRu4Kd2vjQS",marge:"fldNzctp3jsuKfwdJ",margeEur:"fldljWPPlsWoqx5Ks",pakket:"fldKWzFZQJnjofO6z",later:"fldXZMwv3gWFbZUmv",exact:"fld5HHPPO2QaKZMUn",exactMelding:"flda28DE4BREpa9wj",pdf:"fldJGMRSo3a1AXQHm",mail:"fld3DgCfcj4TUOwyw",plaats:"fldZjfxnENfLIJpzG",wnId:"fldDlDwkBMINCymJp",wnNaam:"fldmDLWPPtot8KfKI",wnTot:"fldTU4D0JWh6Ha5Px",ann:"fldaDZos27BFm5zAY",log:"fld4YG1SQMDZ0z1zq",oud:"fldfkGmRYq5fq8zBm",uitvoer:"fldJwcYL3itv3lt8I",aangemaakt:"fldFIVEt6LnU38Rrm",deal:"fldPv2MVjO8CGYNAx"};
 const PERIODES=[["maand","Deze maand"],["vorige","Vorige maand"],["kwartaal","Dit kwartaal"],["jaar","Dit jaar"],["alles","Alles"]];
 const MAANDEN=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 const eurK=n=>Math.abs(n)>=1e6?"€ "+(n/1e6).toLocaleString("nl-NL",{maximumFractionDigits:1})+" mln":Math.abs(n)>=1e4?"€ "+Math.round(n/1e3)+"K":eur(n);
@@ -2365,7 +2366,7 @@ async function loadBeheer(){
       return {id:r.id,nr:c("nr")??null,naam:c("naam")||"",status:selName(c("status"))||"",tot:Number(c("tot")||0),datum:c("datum")||String(c("aangemaakt")||r.createdTime||"").slice(0,10),
         verkoper:c("verkoper")||"",vid:c("vid")||"",marge:c("marge")??null,margeEur:c("margeEur")??null,pakket:pakCode[typeof pk==="string"?pk:pk?.id]||(String(r.cellValuesByFieldId?.fldZml0moCee9wDm4||"").match(/^Badkamer ([ABC])\b/)||[])[1]||"",later:c("later")||"",
         gk:selName(cell(r,"fldPh2hoNWj25e4CZ"))||"",gkReden:cell(r,"fld54kzLI9JV676mZ")||"",gkDoor:cell(r,"fldd1qrripmYD4ipI")||"",gkMarge:cell(r,"fldZw5cPoH0mAxyoR")??null,gkHist:cell(r,"fldBwh2x4hmbtlEWl")||"",
-        exact:selName(c("exact"))||"",exactMelding:c("exactMelding")||"",pdf:(c("pdf")||[])[0]||null,mail:selName(c("mail"))||"",plaats:c("plaats")||"",wn:{id:c("wnId")||"",naam:c("wnNaam")||"",tot:c("wnTot")||""},ann:c("ann")||"",log:c("log")||"",oud:c("oud")||[]}});
+        exact:selName(c("exact"))||"",exactMelding:c("exactMelding")||"",pdf:(c("pdf")||[])[0]||null,mail:selName(c("mail"))||"",plaats:c("plaats")||"",wn:{id:c("wnId")||"",naam:c("wnNaam")||"",tot:c("wnTot")||""},ann:c("ann")||"",log:c("log")||"",oud:c("oud")||[],uitvoer:c("uitvoer")||"",deal:selName(c("deal"))||""}});
     ADM.sellers=s.sellers||[];ADM.state="done";
   }catch(e){ADM.state="error";ADM.err=errText(e)}
   render();
@@ -2477,10 +2478,20 @@ function histDialoog(o){
     <span class="lb">Wijzigingen (nieuwste boven)</span>
     <div class="hist-log">${o.log?o.log.split("\n").filter(Boolean).map(r=>`<p>${esc(r)}</p>`).join(""):'<p class="muted">Nog niets gewijzigd na het tekenen.</p>'}</div>`,"Sluiten",async()=>true);
   $("#kov .kov-foot [data-act=kovsluit]").remove()}
+// Vergoeding bij annuleren volgens artikel 5 van de voorwaarden in de koopovereenkomst. Alleen een richtbedrag:
+// het formulier rekent niets af.
+function annVergoeding(o,nu=today()){
+  const dagen=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),deel=(p,min=0)=>Math.min(o.tot,Math.max(min,Math.round(o.tot*p*100)/100));
+  if(isDatum(o.datum)&&/badkamer|toilet/i.test(o.deal||"")&&dagen(o.datum,nu)<=2)return {bedrag:deel(.05,500),uitleg:"5% met een minimum van € 500: binnen 2 dagen na het sluiten, mits schriftelijk"};
+  if(!isDatum(o.uitvoer))return null;
+  const n=dagen(nu,o.uitvoer),p=n>56?.3:n>28?.5:n>14?.75:1;
+  return {bedrag:deel(p),uitleg:`${p*100}%: ${n<0?"de uitvoerdatum is voorbij":n+" dagen tot de uitvoering op "+nlDate(o.uitvoer)}, berekend over het totaalbedrag`}}
+function annVergoedingHtml(o){if(o.status!=="Getekend")return "";const v=annVergoeding(o);
+  return `<div class="ann-fee">${v?`<b>Vergoeding volgens de voorwaarden: ${eurC(v.bedrag)}</b><small>${v.uitleg}. Richtbedrag, wordt niet automatisch in rekening gebracht.</small>`:`<small>Geen uitvoerdatum bij deze order: de vergoeding volgens de voorwaarden is niet te berekenen.</small>`}</div>`}
 // Beheer: order annuleren met reden, of herstellen
 function annDialoog(o){const terug=o.status==="Geannuleerd";
   dialoog(`<h3>Order ${terug?"herstellen":"annuleren"}</h3><p class="hint">${esc(o.naam||"Zonder naam")}${o.nr?" · "+esc(o.nr):""} · ${eur(o.tot)}</p>
-    ${terug?`<p class="hint">${esc(o.ann)}</p>`:`<label class="lb" for="ann-reden">Reden</label><textarea class="in" id="ann-reden" maxlength="500" style="min-height:90px"></textarea>`}
+    ${terug?`<p class="hint">${esc(o.ann)}</p>`:`${annVergoedingHtml(o)}<label class="lb" for="ann-reden">Reden</label><textarea class="in" id="ann-reden" maxlength="500" style="min-height:90px"></textarea>`}
     ${o.exact==="In Exact"?`<p class="hint warn">Deze order staat al in Exact. ${terug?"Controleer hem daar zelf.":"Annuleer of crediteer hem daar zelf: facturen en aanbetaling worden niet automatisch verwerkt."}</p>`:""}
     <span class="hint err" id="ann-err" role="alert"></span>`,terug?"Herstellen":"Order annuleren",async()=>{
     try{const r=await api("adminAnnuleren",{id:o.id,reden:terug?"":$("#ann-reden").value,herstel:terug});o.status=r.status;o.ann=r.annulering;o.exact=r.exact;
