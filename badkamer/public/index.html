@@ -1242,6 +1242,8 @@ async function submit(status){
   }catch(e){busy=false;if(e?.code==="goedkeuring"){S.goedk=null;submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
   const doc=docAll();
   result={id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
+  // De bijlagen zitten nu in result.bijl; ze mogen niet bij de volgende order terechtkomen
+  bijlWis();
   await saveLines();
   naarExact();
   if(result.bijl.length)bijlUpload(result);
@@ -1298,8 +1300,11 @@ async function loadOrders(){
   render();
 }
 function parseOrder(o){try{const j=JSON.parse(o.json);return j&&j.S?j:null}catch{return null}}
+// Er is maar plek voor één order in bewerking op dit apparaat: nooit stilletjes weggooien
+const conceptWeg=()=>!(resumePage&&hasDraft())||confirm(`Er staat nog een order in bewerking${S.klant.naam?" ("+S.klant.naam+")":""}. Wat niet is opgeslagen, gaat verloren. Doorgaan?`);
 function openOrder(id){
-  const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j)return;
+  const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j||!conceptWeg())return;
+  if(o.id!==S.editId)bijlWis();
   S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null});
   markeerOudSchema();pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;S.page="controle";save();render();window.scrollTo({top:0});
 }
@@ -1312,6 +1317,8 @@ const idb={db(){return new Promise((ok,no)=>{const r=indexedDB.open("bk-verkoop"
   async get(k){try{const d=await this.db();return await new Promise(ok=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch{return null}},
   async set(k,v){try{const d=await this.db();await new Promise(ok=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=ok;t.onerror=ok})}catch{}}};
 const bijlBewaar=()=>idb.set("bijlagen",BIJL);
+// Bijlagen horen bij één order: bij een andere order beginnen we met een lege lijst
+const bijlWis=()=>{BIJL=[];bijlMsg=null;return bijlBewaar()};
 idb.get("bijlagen").then(v=>{if(Array.isArray(v)&&v.length){BIJL=v;if(S.page==="controle")render()}});
 const leesData=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result));fr.onerror=no;fr.readAsDataURL(f)});
 async function verklein(f){const url=await leesData(f);if(!/^image\/(jpeg|png|webp|heic|heif)/.test(f.type))return null;
@@ -1333,7 +1340,7 @@ document.addEventListener("change",e=>{if(e.target.id==="bijlin"&&e.target.files
 async function bijlUpload(r){const lijst=r.bijl||[];r.bijlErr=null;
   for(const f of [...lijst]){try{await api("uploadBijlage",{id:r.id,filename:f.name,contentType:f.type,data:f.data});r.bijl=r.bijl.filter(x=>x.id!==f.id);r.bijlOk=(r.bijlOk||0)+1}
     catch(e){r.bijlErr=errText(e);break}render()}
-  if(!r.bijl.length&&result===r){BIJL=[];bijlBewaar()}render()}
+  render()}
 
 /* ================= marge tonen (oogje) met PIN ================= */
 const MARGE_MIN=.35,PIN_MIN=15;
@@ -2286,9 +2293,9 @@ document.addEventListener("click",e=>{
       if(!j)throw {code:"x",message:"Deze order heeft geen formulierdata."};await downloadPdf(j.doc,cell(rec,ORD.ordernummer),o.sig,selName(cell(rec,ORD.status)))}
     catch(e){ADM.msg={t:e.message||errText(e),err:true}}b.disabled=false;render()})();return}
   switch(d.act){
-    case "start":{if(isCtrl())break;const v=mijnNaam(),dt=S.orderdatum,pl=S.plaats;if(resumePage&&hasDraft()||S.editId){S=blank();S.verkoper=v;S.orderdatum=dt;S.plaats=pl}resumePage=null;result=null;go("klant");break}
+    case "start":{if(isCtrl()||!conceptWeg())break;bijlWis();const v=mijnNaam(),dt=S.orderdatum,pl=S.plaats;if(resumePage&&hasDraft()||S.editId){S=blank();S.verkoper=v;S.orderdatum=dt;S.plaats=pl}resumePage=null;result=null;go("klant");break}
     case "resume":{const p=resumePage;resumePage=null;go(p||"klant");break}
-    case "reset":{const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
+    case "reset":{if(!conceptWeg())break;bijlWis();const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
     case "home":{if(inFlow()){S.seen[S.page]=true;resumePage=S.page}S.page="start";closeBon();save();render();window.scrollTo({top:0});break}
     case "orders":{if(inFlow()&&hasDraft())resumePage=S.page;S.page="orders";pdfMsg=null;closeBon();save();loadOrders();window.scrollTo({top:0});break}
     case "oall":UI.ordersAll=!UI.ordersAll;loadOrders();break;
@@ -2332,7 +2339,7 @@ document.addEventListener("click",e=>{
       try{if(!rel){const st=await api("orderStatus",{id:r.id});rel=st.relatie||null}}catch{}
       const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;Object.assign(S.klant,{...r.doc.klant,relatieId:rel,budget:null});
       result=null;submitErr=null;pdfMsg=null;save();go("klant")})();break}
-    case "new":{if(isCtrl())break;BIJL=[];bijlBewaar();const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
+    case "new":{if(isCtrl())break;bijlWis();const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
     case "retrylines":(async()=>{b.disabled=true;await saveLines();render();naarExact()})();break;
     case "exactretry":if(result){result.exact={state:"wacht",tries:0,upd:!!result.wijzig};render();pollExact()}break;
     case "pdfretry":if(result&&result.nr)pdfNaarAirtable(result,!result.wijzig);break;
@@ -2532,7 +2539,7 @@ const isCtrl=()=>ME?.rol==="Controleur",alleOrd=()=>isAdmin()||isCtrl(),rolNaam=
 // De naam van de verkoper komt van de code en is niet te wijzigen
 function setMe(me){ME=me||null;if(!ME)return;
   const vorige=store.get(ME_KEY);
-  if(vorige&&vorige!==(ME.id||"nood")){store.del(DRAFT);const pl=S.plaats;S=blank();S.plaats=pl;resumePage=null;result=null}
+  if(vorige&&vorige!==(ME.id||"nood")){store.del(DRAFT);bijlWis();const pl=S.plaats;S=blank();S.plaats=pl;resumePage=null;result=null}
   store.set(ME_KEY,ME.id||"nood");S.verkoper=ME.naam;store.set(SELLER,ME.naam);save();render();twCheck()}
 /* ---- eerste keer inloggen als beheerder: Google Authenticator instellen (wizard) ---- */
 const TW_LATER="tw-later";let TW=null;
@@ -2584,7 +2591,7 @@ $("#tw").addEventListener("click",async ev=>{const t=ev.target.closest("[data-tw
 });
 $("#tw").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.id==="tw-code"){ev.preventDefault();$('#tw [data-tw="ok"]')?.click()}});
 $("#tw").addEventListener("input",ev=>{if(ev.target.id==="tw-code"){const v=ev.target.value.replace(/\D/g,"").slice(0,6);if(v!==ev.target.value)ev.target.value=v}});
-function logout(){store.del(CODE_KEY);store.del(ME_KEY);store.del(DRAFT);store.del(SELLER);location.reload()}
+function logout(){store.del(CODE_KEY);store.del(ME_KEY);store.del(DRAFT);store.del(SELLER);bijlWis().finally(()=>location.reload())}
 $("#gateForm").addEventListener("submit",async ev=>{ev.preventDefault();
   const i=$("#gateCode"),b=$("#gateBtn"),code=i.value.trim();if(!code)return;
   b.disabled=true;$("#gateErr").textContent="";store.set(CODE_KEY,code);
