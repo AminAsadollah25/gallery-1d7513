@@ -175,6 +175,8 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .si-detail{display:grid;grid-template-columns:minmax(0,1.5fr) auto minmax(0,1fr);gap:8px;align-items:start;padding-left:18px;animation:pop .3s ease both}
 .si-detail .in{height:44px;font-size:15px;border-radius:10px}.si-detail.si-fmt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.si-fmt .lb{margin:0}
 .si-detail .code{font-family:var(--fm);font-size:14px}
+.si-detail.si-attr{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.si-attr .in{flex:1 1 140px;min-width:0}.si-attr .lb{margin:0;font-size:13px;color:var(--label2)}
 .si-detail .in::placeholder{color:var(--label3)}
 .si-detail .qty{margin-top:4px}
 .count{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--label2)}
@@ -755,6 +757,21 @@ const ovNaam=o=>String(o.naam||"").trim();
 function ovLines(){const md=dealCfg().model;return (S.overig||[]).filter(o=>ovNaam(o)&&ovActief(o.groep)&&(o.groep==="opties"||(md!=="materiaal"&&o.prijs>0)))
   .map(o=>{const q=Math.max(1,o.aantal||1),pr=Math.max(0,Number(o.prijs)||0);return {u:{id:"ov-"+o.id,naam:ovNaam(o),cat:"Extra",prijs:pr,overig:true},qty:q,sum:r2(q*pr)}})}
 const tegelType=key=>String(key).split("_")[0];
+/* Kiest later: wat nu al is afgesproken, zodat de tweede afspraak niet opnieuw begint (brief 5.2).
+   Alleen "Serie / model" is vrijblijvend: de series verschillen per leverancier. */
+const LV_MAAT=["maat","Maat"],LV_KLEUR=["kleur","Kleur"];
+const LATER_VELD={
+  badmeubel:[["lijn","Serie / model",{opt:1}],["maat","Maat",{lijst:["60 cm","80 cm","90 cm","100 cm","120 cm","140 cm"]}]],
+  wastafel:[LV_MAAT],spiegel:[LV_MAAT],kolomkast:[LV_MAAT],inloopdouche:[LV_MAAT],douchecabine:[LV_MAAT],
+  kraan:[LV_KLEUR],clickwaste:[LV_KLEUR],doucheset:[LV_KLEUR],fonteinkraan:[LV_KLEUR],fonteinsifon:[LV_KLEUR],
+  douchegoot:[LV_MAAT,LV_KLEUR],radiator:[LV_MAAT,LV_KLEUR],
+  onderblok:[["uitvoering","Uitvoering",{keuze:["Standaard","Alternatief"]}]],
+  toiletset:[["uitvoering","Uitvoering",{keuze:["Standaard","Premium"]}]]};
+const laterVelden=key=>LATER_VELD[tegelType(key)]||[];
+const laterTxt=(key,s)=>laterVelden(key).map(([f,t])=>String(s[f]||"").trim()?`${t} ${String(s[f]).trim()}`:"").filter(Boolean);
+function laterHtml(key,label,s){const v=laterVelden(key);if(!v.length)return "";
+  return `<div class="si-detail si-attr">${v.map(([f,t,o={}])=>o.keuze?`<span class="lb">${t}</span>${chips(`san.${key}.${f}`,o.keuze)}`
+    :`<input class="in" type="text" data-bind="san.${key}.${f}" value="${esc(s[f]||"")}" placeholder="${t}${o.opt?" (optioneel)":""}" aria-label="${t} ${esc(label)}" autocomplete="off"${o.lijst?` list="lv-${key}-${f}"`:""}>${o.lijst?`<datalist id="lv-${key}-${f}">${o.lijst.map(x=>`<option value="${x}">`).join("")}</datalist>`:""}`).join("")}</div>`}
 /* Tegels per pak: m² van de klant -> aantal pakken (altijd naar boven afgerond) */
 const m2Fmt=n=>String(Math.round((n||0)*100)/100).replace(".",",");
 // m² per pak uit de Exact-tekst halen ("Inhoud: 1,44m2", "Pakinhoud: 0,96m²", "1,12 m2 (p/ds)", "1,17 m2 per pak")
@@ -1020,7 +1037,8 @@ function sanMissing(keys){const m=[];
       if(extra==="voeg"&&!String(s.voeg||"").trim())m.push(["san."+key,label+": voegkleur"]);
       if(extra==="haaks"&&!s.haaks)m.push(["san."+key,label+": haaks links of rechts"])}
     if(s.mode==="later"){if(data.lev.length&&!levOf(s.lev))m.push(["san."+key,label+": leverancier"]);
-      if(g.type==="Tegels"&&!s.formaat)m.push(["san."+key,label+": formaat"])}}));
+      if(g.type==="Tegels"&&!s.formaat)m.push(["san."+key,label+": formaat"]);
+      laterVelden(key).forEach(([f,t,o={}])=>{if(!o.opt&&!String(s[f]||"").trim())m.push(["san."+key,label+": "+t.toLowerCase()])})}}));
   sanGroups().filter(([k])=>inKeys(keys,k)).forEach(([gk])=>ovVan(gk).forEach(o=>{if(!ovNaam(o))m.push(["san.ov-"+o.id,"Overig: omschrijving"]);
     if(dealCfg().model==="materiaal"&&!(o.prijs>0))m.push(["san.ov-"+o.id,"Overig: prijs"])}));
   return m}
@@ -1097,7 +1115,7 @@ function docModel(){
   const san=[],rmn=(S.ruimtes||[]).length;sanGroups().forEach(([gk,g])=>g.items.forEach(([key,label,extra])=>{const s=S.san[key];if(!s||!s.mode||s.mode==="nvt")return;
     if(g.ruimte)label=g.title+" · "+label;else if(gk==="tegels"&&rmn)label=hoofdRuimte()+" · "+label;
     san.push({type:g.type,label,prijs:dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs||null):null,code:s.mode==="weet"?(s.code||"").trim():"",naam:s.mode==="weet"?(s.naam||""):"",merk:s.mode==="weet"?(s.merk||""):"",aantal:s.mode==="weet"?(s.aantal||1):null,later:s.mode==="later",
-      opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",s.mode==="weet"&&dealCfg().pak&&g.type==="Tegels"&&s.m2pak>0?`${s.aantal||1} pak × ${m2Fmt(s.m2pak)} m² = ${m2Fmt((s.aantal||1)*s.m2pak)} m²`+(s.m2nodig>0?` (nodig ${m2Fmt(s.m2nodig)} m²)`:""):"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
+      opm:[extra==="haaks"&&s.haaks?"Haaks "+s.haaks:"",extra==="voeg"&&s.voeg?"Voegkleur "+s.voeg:"",s.mode==="later"&&s.formaat?"Formaat "+s.formaat:"",...(s.mode==="later"?laterTxt(key,s):[]),s.mode==="weet"&&dealCfg().pak&&g.type==="Tegels"&&s.m2pak>0?`${s.aantal||1} pak × ${m2Fmt(s.m2pak)} m² = ${m2Fmt((s.aantal||1)*s.m2pak)} m²`+(s.m2nodig>0?` (nodig ${m2Fmt(s.m2nodig)} m²)`:""):"",ACCENT_NOOT.includes(tegelType(key))?"Met uitzondering van accenttegels":"",s.opm||""].filter(Boolean).join(" · "),
       ...(s.mode==="later"&&levOf(s.lev)?{lev:levOf(s.lev).naam,schatting:data.ond[tegelType(key)]?Math.round(data.ond[tegelType(key)]*(1+levOf(s.lev).pct)):null}:{})})}));
   // Overig zonder prijs (of bij losse afname): in de lijst met onderdelen
   sanGroups().forEach(([gk,g])=>ovVan(gk).filter(o=>ovNaam(o)&&(dealCfg().model==="materiaal"||!(o.prijs>0))).forEach(o=>san.push({type:g.type,label:ovNaam(o),prijs:dealCfg().model==="materiaal"?(o.prijs||null):null,code:"",naam:"",aantal:Math.max(1,o.aantal||1),later:false,opm:"Overig"})));
@@ -1788,6 +1806,7 @@ function pSan(keys){
          :extra==="haaks"?`<div class="segc x">${["links","rechts"].map(h=>`<button type="button" data-set="san.${key}.haaks" data-val="${h}" aria-pressed="${s.haaks===h}">Haaks ${h}</button>`).join("")}</div>`
          :""}${prijsInfo}</div>`:""}
       ${s.mode==="later"&&data.lev.length?`<div class="si-detail si-lev"><div class="segc">${data.lev.map(l=>`<button type="button" data-lev="${key}" data-v="${l.id}" aria-pressed="${s.lev===l.id}">${esc(l.naam)}</button>`).join("")}</div><button type="button" class="mg intern" data-lvl="${totals().m.lvl}" data-levkey="${key}" aria-label="Advies leverancier ${label}">${ic("gauge")}</button></div>`:""}
+      ${s.mode==="later"?laterHtml(key,label,s):""}
       ${s.mode==="later"&&type==="Tegels"?`<div class="si-detail si-fmt"><span class="lb">Formaat</span>${chips(`san.${key}.formaat`,FORMATEN)}</div>`:""}
       ${(s.mode==="weet"||s.mode==="later")&&ACCENT_NOOT.includes(tegelType(key))?`<p class="noot">${ic("check")} Met uitzondering van accenttegels.</p>`:""}${fout.length?`<span class="err">Nog nodig: ${esc(fout.join(", "))}</span>`:""}</div>`};
   const hidden=keys.includes("bad")&&dealCfg().model==="badkamer"?[!S.bad&&"bad",!(S.toilet||S.deal==="Toilet renovatie")&&"toilet"].filter(Boolean):[];
