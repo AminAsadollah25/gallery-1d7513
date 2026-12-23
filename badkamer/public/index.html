@@ -814,7 +814,7 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",aflPostcode:"",aflHuisnr:"",aflStraat:"",aflPlaats:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",plafond:"",plafondAuto:false,opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null,schema:3},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",deelId:"",afroep:null,plafond:"",plafondAuto:false,opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null,schema:3},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
 if(S.sig&&!S.pay.schema)S.pay={...S.pay,schema:1};
@@ -912,7 +912,8 @@ function pakket(st=S){const m=dealCfg(st).model;
   if(m==="vloer")return vloerCalc().pak;
   if(m==="materiaal")return null;
   const n=(st.toilet?1:0)+(st.bad?1:0),abc=data.pak.filter(isAbc);return abc.find(p=>p.extras===n)||abc.find(p=>p.code===["A","B","C"][n])||null}
-function upgLines(){const m=dealCfg().model;
+function upgLines(){return afroepVast(upgLinesRuw())}
+function upgLinesRuw(){const m=dealCfg().model;
   if(m==="materiaal")return [];
   if(m==="vloer"){const v=S.vloer||{},L=[],by=n=>data.upg.find(u=>u.naam.toLowerCase()===n.toLowerCase());
     const pl=v.plinten&&v.plType?by("Plinten "+v.plType):null;if(pl&&v.plM>0){const q=r2(v.plM*1.1);L.push({u:pl,qty:q,sum:r2(q*pl.prijs),label:`${pl.naam} · ${nlNum(q)} m (${nlNum(v.plM)} m + 10% snijverlies)`})}
@@ -955,11 +956,13 @@ function termijnen(tot,al){const t1=Math.min(TERMIJN.aan,tot),t2=Math.max(0,r2(t
     .filter(x=>x[2]>0).map(([naam,wanneer,bedrag])=>{const voldaan=Math.min(rest,bedrag);rest=r2(rest-voldaan);return {naam,wanneer,bedrag,voldaan}})}
 const bedragTxt=n=>Number.isInteger(n)?eur(n):eurC(n);
 const termijnNoot=x=>x.voldaan>=x.bedrag?"al betaald":x.voldaan>0?`${bedragTxt(x.voldaan)} al betaald, nog ${bedragTxt(r2(x.bedrag-x.voldaan))} · ${x.wanneer}`:x.wanneer;
-function totals(ov){const md=dealCfg().model,regels=prijsRegels(),ups=r2(regels.reduce((a,l)=>a+l.sum,0)),k=Math.max(0,S.pay.korting||0),lev=levDelta(ov);let p=null,pp=0,base=0,m,ontbreekt=[];
+function totals(ov){const t=totalsRuw(ov),b=afroepDeel();if(!b)return t;
+  const k=afroepKorting(b,t);if(Math.abs(k-t.k)<0.005)return t;S.pay.korting=k||null;return totalsRuw(ov)}
+function totalsRuw(ov){const md=dealCfg().model,regels=prijsRegels(),ups=r2(regels.reduce((a,l)=>a+l.sum,0)),k=Math.max(0,S.pay.korting||0),lev=levDelta(ov);let p=null,pp=0,base=0,m,ontbreekt=[];
   if(md==="vloer"){const v=vloerCalc();p=v.pak;pp=v.prijs;base=v.kost;const tot=Math.max(0,pp+ups-k);m=base?marge(tot,base+ups):marge(0,0)}
   else if(md==="materiaal"){const mt=matCalc();pp=mt.som;base=mt.kost;const tot=Math.max(0,pp-k);m=base?marge(tot,base):marge(0,0)}
   else if(md==="toilet"){p=pakket();base=p?p.prijs:0;pp=S.klant.budget>0?S.klant.budget:0;const tot=Math.max(0,pp+ups-k);m=marge(pp?tot:0,base+ups+lev)}
-  else{p=pkgChosen()?pakket():null;pp=p?p.prijs:0;const tot=Math.max(0,pp+ups-k);
+  else{p=pkgChosen()?pakket():null;pp=p?(afroepDeel()?.pak===p.id?afroepDeel().pp:p.prijs):0;const tot=Math.max(0,pp+ups-k);
     // Kostprijs: pakket + per regel; Overig met eigen prijs telt zonder marge (inkoop = verkoop)
     let kost=0;if(p){if(p.kost>0)kost+=p.kost;else ontbreekt.push("Pakket "+(p.code||pTitel(p)||""))}
     regels.forEach(l=>{if(!(l.sum>0))return;if(l.u.overig){kost+=l.sum;return}const c=l.u.meer?l.u.kost:(l.u.kost>0?r2(l.u.kost*l.qty):null);
@@ -968,10 +971,53 @@ function totals(ov){const md=dealCfg().model,regels=prijsRegels(),ups=r2(regels.
     base=p&&!ontbreekt.length?r2(kost+lev):0;m=p&&!ontbreekt.length?marge(tot,base):{...marge(0,0),sale:tot}}
   const tot=Math.max(0,pp+ups-k);
   return {p,pp,base,ups,k,tot,lev,m,ontbreekt,aan:S.pay.custom>0?S.pay.custom:0,al:S.pay.alBetaald||0}}
+/* ================= Afroep (tweede afspraak) =================
+   Dezelfde order, opnieuw nagelopen. S.afroep.basis is wat de klant oorspronkelijk tekende en blijft staan.
+   Wat eraf gaat, wordt verrekend met de oorspronkelijke korting (brief 7.6: € 900 bij 5% korting = € 855 eraf).
+   Wat erbij komt, telt voor de volle prijs. Catalogusprijzen van toen blijven gelden voor wat al besteld was. */
+const afroepDeel=()=>S.afroep&&S.deelId?S.afroep.basis.delen.find(x=>x.id===S.deelId)||null:null;
+function afroepVast(L){const b=afroepDeel();if(!b)return L;
+  // Een upgrade die intussen uit de catalogus is, blijft staan: anders zou hij ongemerkt van de prijs af gaan
+  const weg=Object.entries(b.upg).filter(([id])=>S.upg[id]>0&&!data.upg.some(u=>u.id===id)).map(([id,u])=>({u:{...u,id},qty:S.upg[id],sum:r2(S.upg[id]*u.prijs)}));
+  return [...L.map(l=>{const p=b.upg[l.u.id]?.prijs;return l.u.meer||l.u.overig||p==null||p===l.u.prijs?l:{...l,u:{...l.u,prijs:p},sum:r2(l.qty*p)}}),...weg]}
+// Regels van een deel uit een document: pakket (of artikelen) en alles daarbovenop, voor korting
+function regelsVan(x){const R={};let ups=0;
+  (x.upg||[]).forEach(u=>{const som=r2(u.som??u.qty*u.prijs);ups+=som;R[u.id]={n:u.label||(u.qty>1?u.qty+" × ":"")+u.naam,som:r2((R[u.id]?.som||0)+som)}});
+  const pp=r2((x.tot||0)+(x.k||0)-ups);if(pp>0)R._pakket={n:x.pakket?.naam||x.deal,som:pp};return R}
+function afroepBasis(d){return {datum:d.datum,tot:d.tot.tot,delen:delenVan(d).map((x,i)=>{const R=regelsVan(x);
+  return {id:"b"+i,deal:x.deal,k:r2(x.k||0),bruto:r2(Object.values(R).reduce((a,r)=>a+r.som,0)),pak:x.pakket?.id||null,pp:R._pakket?.som||0,upg:Object.fromEntries((x.upg||[]).filter(u=>String(u.id).startsWith("rec")).map(u=>[u.id,{naam:u.naam,cat:u.cat,prijs:u.prijs}])),regels:R}})}}
+function afroepKorting(b,t){const nu={};prijsRegels().forEach(l=>nu[l.u.id]=r2((nu[l.u.id]||0)+l.sum));if(t.pp)nu._pakket=t.pp;
+  const weg=Object.entries(b.regels).reduce((a,[id,r])=>a+Math.max(0,r.som-(nu[id]||0)),0);
+  return Math.max(0,r2(b.k-(b.bruto>0?b.k/b.bruto:0)*weg))}
+// Verschil met de oorspronkelijke order: wat erbij komt en wat eraf gaat (netto, na korting)
+function afroepDiff(d){const A=S.afroep;if(!A)return null;const plus=[],min=[];
+  A.basis.delen.forEach(b=>{const x=d.delen.find(y=>y.deelId===b.id),R=x?regelsVan(x):{},pct=b.bruto>0?b.k/b.bruto:0;
+    new Set([...Object.keys(b.regels),...Object.keys(R)]).forEach(id=>{const was=b.regels[id],nu=R[id],v=r2((nu?.som||0)-(was?.som||0));
+      if(Math.abs(v)<0.005)return;const n=was&&nu&&was.n!==nu.n?was.n+" → "+nu.n:(nu||was).n;
+      v>0?plus.push({n,b:v}):min.push({n,b:r2(-v*(1-pct))})})});
+  d.delen.filter(x=>!A.basis.delen.some(b=>b.id===x.deelId)&&x.tot>0).forEach(x=>plus.push({n:x.deal+(x.pakket?": "+x.pakket.naam:""),b:x.tot}));
+  const meer=r2(plus.reduce((a,r)=>a+r.b,0));
+  return {datum:A.basis.datum,was:A.basis.tot,plus,min,meer,minder:r2(A.basis.tot+meer-d.tot.tot),tot:d.tot.tot}}
+function startAfroep(id){
+  const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j)return;
+  if(o.id===orderId()&&S.afroep&&resumePage){const p=resumePage;resumePage=null;go(p);return}
+  if(!j.doc?.tot){pdfMsg="Bij deze order zijn geen prijzen bewaard, dus de afroep kan niet automatisch worden berekend.";render();return}
+  openOrder(id);if(S.editId!==id||S.page==="orders")return;
+  if(!S.afroep){const L=alleSecties(),a=actiefIdx();L.forEach((x,i)=>x.deelId="b"+i);S.deelId="b"+a;S.secties=L.filter((_,i)=>i!==a);S.afroep={basis:afroepBasis(j.doc),klaar:null}}
+  // De klant bevestigt de definitieve keuze opnieuw
+  S.sig="";S.sigText="";S.akkoord=false;S.akkoordTot=null;S.page="controle";save();render();window.scrollTo({top:0});
+}
+function afroepBlok(){if(!S.afroep)return "";
+  const a=afroepDiff(docAll()),al=S.pay.alBetaald||0,ln=(n,b,c="")=>`<div class="ln ${c}"><span>${n}</span><span class="num">${b}</span></div>`;
+  return `<div class="block afroep"><span class="block-t">Afroep<small>Vergeleken met de order van ${nlDate(a.datum)}. Wat al besteld was, houdt de prijs van toen; wat eraf gaat, wordt met de oorspronkelijke korting verrekend.</small></span>
+    <div class="lines">${ln("Oorspronkelijk orderbedrag",eur(a.was))}${a.plus.map(r=>ln("Erbij: "+esc(r.n),"+ "+eur(r.b))).join("")}${a.min.map(r=>ln("Eraf: "+esc(r.n),"− "+eur(r.b))).join("")}${!a.plus.length&&!a.min.length?ln("Geen prijswijziging",""):""}${ln("<b>Nieuw orderbedrag</b>","<b>"+eur(a.tot)+"</b>")}${al?ln("Al betaald",eur(al))+ln("Nog te betalen",eur(Math.max(0,a.tot-al))):""}</div>
+    ${a.was>0&&Math.abs(a.tot-a.was)/a.was>0.2?`<div class="note err"><span><b>Meer dan 20% afwijking.</b> Volgens de voorwaarden mag het eindbedrag bij afroep maximaal 20% afwijken.</span></div>`:""}
+    ${al>a.tot?`<div class="note err"><span><b>Tegoed voor de klant: ${eur(al-a.tot)}.</b> Verrekenen met een creditnota in Exact.</span></div>`:""}</div>`}
+
 /* ================= Meerdere delen in één order =================
    Het deel dat open staat zit in S zelf (deal, opties, sanitair...), de andere delen in S.secties.
    Klant, adres, planning, betaling en ondertekening gelden voor de hele order. */
-const SECTIE_VELDEN=["deal","toilet","bad","upg","san","vloer","tegelsExtra","overig","plafond","plafondAuto","ruimtes","ruimteHoofd"];
+const SECTIE_VELDEN=["deelId","deal","toilet","bad","upg","san","vloer","tegelsExtra","overig","plafond","plafondAuto","ruimtes","ruimteHoofd"];
 const kloon=v=>v==null?v:JSON.parse(JSON.stringify(v));
 function sectieSnap(){const o={};SECTIE_VELDEN.forEach(k=>o[k]=kloon(S[k]));o.budget=S.klant.budget??null;o.korting=S.pay.korting??null;return o}
 function sectieLaad(o){const b=blank();SECTIE_VELDEN.forEach(k=>S[k]=kloon(o[k]??b[k]));S.klant.budget=o.budget??null;S.pay.korting=o.korting??null}
@@ -1078,6 +1124,7 @@ function missingDeel(status){
   if(!k.naam.trim())m.push(["klant","Naam klant"]);
   if(!emailOk(k.email))m.push(["klant","Geldig e-mailadres"]);
   if(status==="Getekend"){
+    const ids=pages().map(x=>x.id);
     if(!k.tel1.trim())m.push(["klant","Telefoonnummer"]);
     if(!String(k.email||"").trim())m.push(["klant","E-mailadres"]);
     if(!String(k.straat||"").trim()||!String(k.huisnr||"").trim()||!k.postcode.trim()||!k.plaats.trim())m.push(["adres","Volledig adres"]);
@@ -1096,7 +1143,6 @@ function missingDeel(status){
     if(!String(k.idnr||"").trim())m.push(["klant","Nummer identiteitsbewijs"]);
     if(!k.medium)m.push(["adres","Medium (hoe kent de klant ons)"]);
     if(!String(S.plaats||"").trim())m.push(["controle","Plaats van ondertekening"]);
-    const ids=pages().map(x=>x.id);
     if(ids.includes("sanitair")&&sanMissing(SAN_SLEUTELS).length)m.push(["sanitair","Alle sanitair-onderdelen"]);
     if(ids.includes("tegels")&&sanMissing(["tegels"]).length)m.push(["tegels","Alle tegels"]);
     if(md==="materiaal"&&!(totals().pp>0))m.push(["tegels","Minstens één artikel met prijs"]);
@@ -1105,6 +1151,8 @@ function missingDeel(status){
       if(sunAantal()&&!data.upg.some(isSunMontage))m.push(["opties","Montage sunshower ontbreekt in Airtable"]);
       if(sunRijen().some(x=>!(x.prijs>0)))m.push(["sanitair","Prijs van de Sunshower ontbreekt in Exact"])}
     const zp=zonderPrijs();if(zp.length)m.push([md==="materiaal"?"tegels":"opties","Prijs ontbreekt in Exact: "+zp.join(", ")]);
+    // Bij de afroep wordt alles besteld: niets mag op 'Kiest later' blijven
+    if(S.afroep)sanGroups().forEach(([,g])=>g.items.forEach(([key,label])=>{if(S.san[key]?.mode==="later")m.push([g.type!=="Tegels"&&ids.includes("sanitair")?"sanitair":"tegels",(g.ruimte?g.title+" · ":"")+label+": nu definitief kiezen"])}));
     if(!akkoordGeldig())m.push(["controle","Akkoord van de klant"]);
     if(goedkInfo().nodig)m.push(["controle","Goedkeuring van het management"]);
     if(!S.sig)m.push(["controle","Handtekening van de klant"]);
@@ -1122,7 +1170,7 @@ function docModel(){
       ...(s.mode==="later"&&levOf(s.lev)?{lev:levOf(s.lev).naam,schatting:data.ond[tegelType(key)]?Math.round(data.ond[tegelType(key)]*(1+levOf(s.lev).pct)):null}:{})})}));
   // Overig zonder prijs (of bij losse afname): in de lijst met onderdelen
   sanGroups().forEach(([gk,g])=>ovVan(gk).filter(o=>ovNaam(o)&&(dealCfg().model==="materiaal"||!(o.prijs>0))).forEach(o=>san.push({type:g.type,label:ovNaam(o),prijs:dealCfg().model==="materiaal"?(o.prijs||null):null,code:"",naam:"",aantal:Math.max(1,o.aantal||1),later:false,opm:"Overig"})));
-  return {verkoper:S.verkoper.trim(),datum:S.orderdatum,plaats:(S.plaats||"").trim(),klant:{...k},deal:S.deal,toilet:S.toilet,bad:S.bad,
+  return {deelId:S.deelId||"",verkoper:S.verkoper.trim(),datum:S.orderdatum,plaats:(S.plaats||"").trim(),klant:{...k},deal:S.deal,toilet:S.toilet,bad:S.bad,
     pakket:t.p&&t.pp?{id:t.p.id,code:t.p.code,titel:pTitel(t.p),naam:dealCfg().model==="vloer"?`${t.p.naam} – ${nlNum(vloerCalc().m2tot)} m² (${nlNum(vloerCalc().m2)} m² + ${Math.round(vloerCalc().waste*100)}% snijverlies${S.vloer.visgraat==="ja"?", visgraat":""})`:pFull(t.p),prijs:t.pp,basis:t.base}:null,
     richtprijs:!!dealCfg().richtprijs,model:dealCfg().model,badExcl:!!S.bad&&!badGekozen(),
     upg:prijsRegels().map(l=>({id:l.u.id,naam:l.u.naam,label:l.label||"",cat:l.u.cat,qty:l.qty,prijs:l.u.prijs,som:l.sum,noot:upgNoot(l.u)})),plafond:S.plafond,extra:(S.extra||"").trim(),
@@ -1131,10 +1179,10 @@ function docModel(){
 
 // Document voor de hele order: gedeelde gegevens + per deel de inhoud; totalen over alle delen
 function docAll(){const per=perDeel(()=>docModel()),a=actiefIdx(),d=kloon(per[a]),T=totalsAll();
-  d.delen=per.map(x=>({deal:x.deal,pakket:x.pakket,toilet:x.toilet,bad:x.bad,badExcl:x.badExcl,upg:x.upg,san:x.san,richtprijs:x.richtprijs,model:x.model,plafond:x.plafond,k:x.tot.k,tot:x.tot.tot}));
+  d.delen=per.map(x=>({deelId:x.deelId,deal:x.deal,pakket:x.pakket,toilet:x.toilet,bad:x.bad,badExcl:x.badExcl,upg:x.upg,san:x.san,richtprijs:x.richtprijs,model:x.model,plafond:x.plafond,k:x.tot.k,tot:x.tot.tot}));
   d.deal=per[0].deal;d.later=per.flatMap(x=>x.later);d.richtprijs=per.some(x=>x.richtprijs);
   d.tot={...d.tot,pp:T.pp,ups:T.ups,k:T.k,tot:T.tot,aan:T.aan,al:T.al,marge:T.m.pct,margeEur:T.m.eur};
-  if(metTermijnen()){d.tot.termijnen=termijnen(T.tot,T.al);d.tot.aan=d.tot.termijnen[0]?.bedrag||0}return d}
+  if(metTermijnen()){d.tot.termijnen=termijnen(T.tot,T.al);d.tot.aan=d.tot.termijnen[0]?.bedrag||0}d.afroep=afroepDiff(d);return d}
 // Oudere orders hebben nog geen 'delen': dan is de hele order één deel
 const delenVan=d=>d.delen&&d.delen.length?d.delen:[{deal:d.deal,pakket:d.pakket,toilet:d.toilet,bad:d.bad,upg:d.upg||[],san:d.san||[],richtprijs:d.richtprijs,model:d.model,k:d.tot?.k,tot:d.tot?.tot}];
 // Wat de klant per deel ziet: inhoud en aantallen, geen prijzen per regel
@@ -1226,6 +1274,7 @@ function orderFields(status){
   // sleutel herkent deze order bij het opnieuw versturen; stempel herkent wie er het laatst schreef
   S.sleutel=S.sleutel||nieuwId();S.stempel=nieuwId();S.stempels=[...(S.stempels||[]),S.stempel].slice(-8);
   const bestaat=!!orderId();
+  if(S.afroep)S.afroep.klaar=status==="Getekend"?{op:today(),door:ME?.naam||S.verkoper}:null;
   const d=docAll(),D=d.delen,k=d.klant,f={},put=(id,v)=>{if(v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))f[id]=v},clr=id=>{f[id]=null};
   put(ORD.omschrijving,D.length>1?`${D.map(x=>x.deal).join(" + ")} – ${k.naam.trim()}`:dealCfg().model==="badkamer"?`Badkamer ${d.pakket?.code||""} – ${k.naam.trim()}`:`${S.deal} – ${k.naam.trim()}`);
   put(ORD.status,status);put(ORD.verkoper,d.verkoper);put(ORD.orderdatum,d.datum);
@@ -1269,7 +1318,7 @@ async function submit(status){
     order=p?.records?.[0];if(!order?.id)throw {code:"tool_error",message:"Geen order teruggekregen."};
   }catch(e){busy=false;if(e?.code==="goedkeuring"){S.goedk=null;submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
   const doc=docAll();
-  result={id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
+  result={afroep:!!S.afroep,id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
   // De bijlagen zitten nu in result.bijl; ze mogen niet bij de volgende order terechtkomen
   bijlWis();
   await saveLines();
@@ -1509,6 +1558,7 @@ function contractHtml(d){const k=d.klant,D=delenVan(d),multi=D.length>1,regel=(a
     ${x.san.length?`<h4>Sanitair en tegels</h4>${lijst(deelSan(x))}`:""}${x.richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}</section>`).join("")}
   ${(d.plan.afspraken||"").trim()?`<section><h3>Afspraken</h3><p>${esc(d.plan.afspraken)}</p></section>`:""}
   ${(d.extra||"").trim()?`<section><h3>Opmerkingen</h3><p>${esc(d.extra)}</p></section>`:""}
+  ${d.afroep?`<section><h3>Wijzigingen bij afroep</h3>${d.afroep.plus.map(r=>regel(esc("Erbij: "+r.n),"")).join("")}${d.afroep.min.map(r=>regel(esc("Vervallen: "+r.n),"")).join("")}${regel(`Orderbedrag van ${nlDate(d.afroep.datum)}`,eur(d.afroep.was))}${d.afroep.meer?regel("Meerprijs","+ "+eur(d.afroep.meer)):""}${d.afroep.minder?regel("Minderprijs","− "+eur(d.afroep.minder)):""}${regel("Nieuw orderbedrag",eur(d.afroep.tot))}</section>`:""}
   <section class="ktot">${multi?D.map((x,i)=>regel(esc(deelNaam(x,i)),eur(x.tot),"deel")).join(""):""}<div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.termijnen?d.tot.termijnen.map(x=>regel(`${esc(x.naam)}<small>${esc(termijnNoot(x))}</small>`,bedragTxt(x.bedrag))).join("")+(d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""):
   `${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}`}</section>
   <section><h3>Voorwaarden</h3><p class="kv">${esc(VOORWAARDEN)}</p></section>`}
@@ -1561,6 +1611,8 @@ function buildPdf(doc,nr,sig,status){
   if((doc.extra||"").trim()){head("Opmerkingen");para(doc.extra)}
   // overzicht per deel
   if(multi){head("Overzicht");D.forEach((x,i)=>row(deelNaam(x,i),peur(x.tot)))}
+  if(doc.afroep){const a=doc.afroep;head("Wijzigingen bij afroep");a.plus.forEach(r=>row("Erbij: "+r.n,""));a.min.forEach(r=>row("Vervallen: "+r.n,""));
+    row("Orderbedrag van "+nlDate(a.datum),peur(a.was));if(a.meer)row("Meerprijs","+ "+peur(a.meer));if(a.minder)row("Minderprijs","- "+peur(a.minder));row("Nieuw orderbedrag",peur(a.tot),{b:1})}
   // totaal
   y+=8;ensure(34);pdf.setFillColor(43,46,51);pdf.roundedRect(M,y,CW,30,3,3,"F");
   txt("TOTAAL INCL. BTW",M+7,y+8,{b:1,size:8.5,c:[174,182,194]});txt(peur(doc.tot.tot),M+7,y+20,{b:1,size:22,c:[244,246,248]});
@@ -1651,10 +1703,11 @@ function pStart(){
   const draft=resumePage&&hasDraft();
   return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${mijnNaam()?"Hoi "+esc(mijnNaam().split(" ")[0])+".":"Welkom."} <span>${isCtrl()?"Klaar voor de eindcontrole?":"Klaar voor een nieuwe badkamer?"}</span></h1>
     <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard, met klant en deal ingevuld ook online als concept.</p></div>
-    ${draft?`<div class="resume"><b>Order in bewerking${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
+    ${draft?`<div class="resume"><b>${S.afroep?"Afroep bezig":"Order in bewerking"}${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
     <div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>
     <div class="me"><span class="av">${esc(initials(mijnNaam()))}</span><div><b>${esc(mijnNaam()||"…")}</b><span>${rolNaam(ME?.rol)} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
     <div class="form">${inp("orderdatum","Orderdatum",{type:"date"})}</div>
+    <button class="adm-card" data-act="afroep"><span class="ico">${ic("cal")}</span><span><b>Afroep</b><small>Tweede afspraak: een getekende order nalopen en definitief maken</small></span>${ic("right")}</button>
     ${isAdmin()?`<button class="adm-card" data-act="beheer"><span class="ico">${ic("list")}</span><span><b>Beheer</b><small>Verkopers, codes, alle orders en het dashboard</small></span>${ic("right")}</button>`:""}
     <div class="done-acts">${isCtrl()?`<p class="hint" style="flex-basis:100%;margin:0 0 4px">Als controleur open je een bestaande order en controleer en wijzig je alles met de klant. Verandert de prijs, dan geeft de klant opnieuw akkoord en tekent opnieuw. Nieuwe orders maak je niet.</p>`:`<button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button>`}<button class="btn${isCtrl()?" primary":""}" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} ${isCtrl()?"Alle orders":"Mijn orders"}</button></div></div>`;
 }
@@ -1911,7 +1964,8 @@ function delenLijst(){const L=alleSecties(),T=totalsAll();
   return `<div class="block"><span class="block-t">Opbouw per deel</span><div class="lines">${L.map((o,i)=>`<div class="ln"><span>${esc(deelNaam(o,i))}</span><span class="num">${eur(T.delen[i])}</span></div>`).join("")}</div></div>`}
 /* Korting andersom: de verkoper vult de eindprijs in die de klant betaalt, het formulier rekent de korting uit (per deel) */
 const brutoPrijs=t=>Math.round((t.pp+t.ups)*100)/100;
-function eindInp(t){const v=t.k>0?t.tot:"";
+function eindInp(t){const v=t.k>0?t.tot:"",b=afroepDeel();
+  if(b)return `<div class="fld intern"><span class="hint">Afroep: de korting volgt uit de oorspronkelijke order (${nlNum(r2(b.bruto>0?b.k/b.bruto*100:0))}%).</span></div>`;
   return `<div class="fld intern"><div class="fl always eurf"><input class="in" id="f-eind" type="number" inputmode="decimal" min="0" step="0.01" data-eind value="${esc(v)}" placeholder=" "><label for="f-eind">Eindprijs${meerdereDelen()?" ("+esc(deelNaam({deal:S.deal},actiefIdx()))+")":""} <em>· optioneel</em></label></div><span class="hint" id="eind-h">${eindHint(t)}</span></div>`}
 function eindHint(t,te){const b=brutoPrijs(t);if(!(b>0))return dealCfg().model==="toilet"?"Vul eerst de prijs voor de klant in.":"Er is nog geen prijs: kies eerst een pakket.";
   if(te!=null&&te>b)return `Hoger dan de prijs zonder korting (${eur(b)}). Er wordt geen korting gegeven.`;
@@ -1942,7 +1996,7 @@ function pControle(){
     ${row("Sanitair en tegels",pages().some(p=>p.id==="sanitair")?"sanitair":"tegels",esc(sanVol.join("\n"))||"Nog niets gekozen")}
     ${row("Planning","planning",esc([S.plan.uitvoer&&"Uitvoering "+uitvoerTxt(S.plan.uitvoer)].filter(Boolean).join("\n"))||"Nog niet gepland")}
   </div>
-  ${totalCard(totalsAll())}
+  ${afroepBlok()}${totalCard(totalsAll())}
   ${dealCfg().richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}
   ${dealCfg().dkpd?`<div class="dkpd"><span class="ico">${ic("cal")}</span><div><b>Inmeting via DKPD</b><small>Na het plaatsen van de order de inmeting aanvragen bij DKPD.</small></div><a class="btn sm" href="${DKPD_URL}" target="_blank" rel="noopener">DKPD-formulier openen</a></div>`:""}
   ${todo.length?`<div class="todo"><b>Nog nodig voor een getekende order</b><div>${todo.map(([p,l])=>`<button data-page="${p}">${esc(l)}</button>`).join("")}</div></div>`:""}
@@ -1962,7 +2016,7 @@ function pControle(){
     <div class="form">${inp("plaats","Plaats van ondertekening",{req:1,ph:"Bijv. Zwijndrecht"})}</div></div>
   ${submitErr?`<div class="note err"><span><b>Niet opgeslagen.</b> ${esc(submitErr)}</span></div>`:""}
   ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}
-  <div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`;
+  ${S.afroep&&S.editStatus==="Getekend"?`<p class="hint intern">De afroep blijft op dit apparaat tot de klant opnieuw tekent. De getekende order verandert tot dan niet.</p>`:`<div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`}`;
 }
 /* Status van een wijziging aan een order die al in Exact staat */
 function wijzigStatus(r){const x=r.exact;
@@ -1971,7 +2025,7 @@ function wijzigStatus(r){const x=r.exact;
     :x.state==="fout"?`<div class="note err"><span><b>Wijziging niet in Exact.</b> ${esc(x.msg)}</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
     :`<div class="note"><span><b>Exact doet er langer over.</b> De wijziging is opgeslagen en wordt straks in Exact gezet.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`}
 function pDone(){const r=result,d=r.doc;return `<div class="page"><span class="big-ok">${ic("check")}</span>
-  <div class="ph-head"><div class="eyebrow">${r.status==="Getekend"?(r.wijzig?"Order gewijzigd":"Order geplaatst"):"Concept opgeslagen"}</div><span class="hint">Ordernummer${r.status==="Getekend"?" uit Exact":""}</span>${r.nr?`<div class="nr num">${esc(r.nr)}</div>${r.wijzig?wijzigStatus(r):""}`
+  <div class="ph-head"><div class="eyebrow">${r.status==="Getekend"?(r.afroep?"Afroep afgerond":r.wijzig?"Order gewijzigd":"Order geplaatst"):"Concept opgeslagen"}</div><span class="hint">Ordernummer${r.status==="Getekend"?" uit Exact":""}</span>${r.nr?`<div class="nr num">${esc(r.nr)}</div>${r.wijzig?wijzigStatus(r):""}`
     :r.status!=="Getekend"?`<div class="nr num">—</div>`
     :r.exact?.state==="fout"?`<div class="note err"><span><b>Nog geen ordernummer.</b> ${esc(r.exact.msg)} De order is wel opgeslagen; kantoor zet hem opnieuw klaar voor Exact.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
     :r.exact?.state==="traag"?`<div class="note"><span><b>Exact doet er langer over.</b> De order is opgeslagen. Het nummer verschijnt straks in Mijn orders.</span><button class="btn sm" data-act="exactretry">Opnieuw kijken</button></div>`
@@ -1992,17 +2046,17 @@ function wnChip(o){if(!wnActief(o.wn))return "";
   const t=ME?.id&&o.wn.id===ME.id?"Overgenomen van "+(o.verkoper||"collega"):ME?.id&&o.vid===ME.id?"Tijdelijk bij "+o.wn.naam:"Waargenomen door "+o.wn.naam;
   return `<span class="later-chip">${esc(t+wnTm(o.wn))}</span>`}
 function pOrders(){
-  const f=UI.ordersFilter,items=orders.items.filter(o=>f==="Alle"||(f==="Kiest later"?o.later&&o.status!=="Geannuleerd":o.status===f));
+  const f=UI.ordersFilter,items=orders.items.filter(o=>f==="Alle"||(f==="Kiest later"?o.later&&o.status!=="Geannuleerd":f==="Afroep"?o.status==="Getekend"&&!!parseOrder(o)||o.status==="Concept"&&!!parseOrder(o)?.S.afroep:o.status===f));
   let body;
   if(orders.state==="offline")body=`<div class="empty"><b>Niet verbonden met Airtable</b><span class="hint">Mijn orders werkt zodra Airtable verbonden is.</span></div>`;
   else if(orders.state==="loading"&&!orders.items.length)body=`<div class="skeleton"></div><div class="skeleton"></div>`;
   else if(orders.state==="error")body=`<div class="note err"><span>${esc(orders.err)}</span><button class="btn sm" data-act="orders">Opnieuw</button></div>`;
   else if(!items.length)body=`<div class="empty"><b>${orders.items.length?"Geen orders in dit filter":"Nog geen orders"}</b><span class="hint">${orders.items.length?"Kies een ander filter.":"Orders die je opslaat verschijnen hier."}</span>${isCtrl()?"":`<button class="btn primary sm" data-act="start">Order starten</button>`}</div>`;
   else body=`<div class="olist">${items.map(o=>{const j=!!parseOrder(o);return `<div class="oc"><span class="onr">${o.nr?esc(o.nr):o.status==="Getekend"?`<span class="ex ${o.exact==="Fout"?"err":""}" title="${esc(o.exactMelding)}">${o.exact==="Fout"?"Exact: fout":"Wacht op Exact"}</span>`:"—"}</span><b>${esc(o.naam||"Zonder naam")}</b>
-    <span class="meta"><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${o.status==="Concept"&&o.goedk?.status?`<span class="gkchip ${o.goedk.status}">${o.goedk.status==="Aangevraagd"?"Wacht op goedkeuring":o.goedk.status}</span>`:""}<span class="num">${eur(o.totaal)}</span>${o.datum?`<span>${nlDate(o.datum)}</span>`:""}${(UI.ordersAll||isCtrl())&&o.verkoper?`<span>${esc(o.verkoper)}</span>`:""}${o.later?`<span class="later-chip">Kiest later: ${esc(o.later)}</span>`:""}${wnChip(o)}${o.status==="Geannuleerd"&&o.ann?`<span>${esc(o.ann)}</span>`:""}</span>
-    <span class="acts">${o.status==="Geannuleerd"?"":j?(o.status==="Concept"?`<button class="btn sm dark" data-open="${o.id}">Verder</button>`:"")+(o.status==="Getekend"&&!o.nr?"":`<button class="btn sm" data-opdf="${o.id}">PDF</button>`)+(o.status==="Getekend"&&o.nr&&!o.heeftPdf?`<button class="btn sm dark" data-osend="${o.id}">PDF bij order + mail</button>`:""):`<span class="hint">Niet via formulier</span>`}</span></div>`}).join("")}</div>`;
-  return `<div class="page"><div class="ph-head"><div class="eyebrow">Overzicht</div><h1>${isCtrl()?"Alle orders":"Mijn orders"}. <span>Nieuwste eerst.</span></h1><p class="lead">${UI.ordersAll||isCtrl()?"Alle badkamerorders":"Orders van "+esc(S.verkoper||"jou")}, nieuwste eerst.</p></div>
-  <div class="ofilter">${["Alle","Concept","Getekend","Geannuleerd","Kiest later"].map(x=>`<button class="chip" data-ofilter="${x}" aria-pressed="${f===x}">${x}</button>`).join("")}${isAdmin()?`<button class="chip" data-act="oall" aria-pressed="${UI.ordersAll}" style="margin-left:auto">Alle verkopers</button>`:""}</div>
+    <span class="meta"><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${parseOrder(o)?.S.afroep?`<span class="gkchip">${parseOrder(o).S.afroep.klaar?"Afroep klaar":"Afroep bezig"}</span>`:""}${o.status==="Concept"&&o.goedk?.status?`<span class="gkchip ${o.goedk.status}">${o.goedk.status==="Aangevraagd"?"Wacht op goedkeuring":o.goedk.status}</span>`:""}<span class="num">${eur(o.totaal)}</span>${o.datum?`<span>${nlDate(o.datum)}</span>`:""}${(UI.ordersAll||isCtrl())&&o.verkoper?`<span>${esc(o.verkoper)}</span>`:""}${o.later?`<span class="later-chip">Kiest later: ${esc(o.later)}</span>`:""}${wnChip(o)}${o.status==="Geannuleerd"&&o.ann?`<span>${esc(o.ann)}</span>`:""}</span>
+    <span class="acts">${o.status==="Geannuleerd"?"":j?(o.status==="Concept"?`<button class="btn sm dark" data-open="${o.id}">Verder</button>`:"")+(o.status==="Getekend"&&!o.nr?"":`<button class="btn sm" data-opdf="${o.id}">PDF</button>`)+(o.status==="Getekend"&&o.nr?`<button class="btn sm ${f==="Afroep"?"dark":""}" data-afroep="${o.id}">Afroep</button>`:"")+(o.status==="Getekend"&&o.nr&&!o.heeftPdf?`<button class="btn sm dark" data-osend="${o.id}">PDF bij order + mail</button>`:""):`<span class="hint">Niet via formulier</span>`}</span></div>`}).join("")}</div>`;
+  return `<div class="page"><div class="ph-head"><div class="eyebrow">Overzicht</div><h1>${f==="Afroep"?"Afroep. <span>Kies de order.</span>":(isCtrl()?"Alle orders":"Mijn orders")+". <span>Nieuwste eerst.</span>"}</h1><p class="lead">${UI.ordersAll||isCtrl()?"Alle badkamerorders":"Orders van "+esc(S.verkoper||"jou")}, nieuwste eerst.</p></div>
+  <div class="ofilter">${["Alle","Concept","Getekend","Geannuleerd","Kiest later","Afroep"].map(x=>`<button class="chip" data-ofilter="${x}" aria-pressed="${f===x}">${x}</button>`).join("")}${isAdmin()?`<button class="chip" data-act="oall" aria-pressed="${UI.ordersAll}" style="margin-left:auto">Alle verkopers</button>`:""}</div>
   ${pdfMsg?`<span class="hint">${esc(pdfMsg)}</span>`:""}${body}
   <div><button class="btn ghost" data-act="home">${ic("left")} Terug</button></div></div>`;
 }
@@ -2350,6 +2404,7 @@ document.addEventListener("click",e=>{
   if(d.dupe){const r=dupe.items.find(x=>x.id===d.dupe);if(r)linkKlant(r);return}
   if(d.submit){submit(d.submit);return}
   if(d.open){openOrder(d.open);return}
+  if(d.afroep){startAfroep(d.afroep);return}
   if(d.osend){const o=orders.items.find(x=>x.id===d.osend),j=o&&parseOrder(o);if(!j)return;e.target.closest("button").disabled=true;
     const r={id:o.id,nr:o.nr,doc:j.doc,sig:o.sig,status:o.status};pdfMsg="PDF wordt bij de order gezet…";render();
     (async()=>{await pdfNaarAirtable(r,o.klantmail!=="Verstuurd");pdfMsg=r.pdf.state==="ok"?"PDF staat bij order "+o.nr+(r.pdf.mail?", de mail gaat naar de klant.":"."):r.pdf.msg;loadOrders()})();return}
@@ -2383,7 +2438,7 @@ document.addEventListener("click",e=>{
     case "resume":{const p=resumePage;resumePage=null;go(p||"klant");break}
     case "reset":{if(!(orderId()?confirm("Van dit apparaat halen? De opgeslagen versie blijft in Mijn orders staan."+(online()&&!BIJL.length?"":" Wijzigingen die nog niet online zijn en bijlagen gaan verloren.")):conceptWeg()))break;bijlWis();const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
     case "home":{if(inFlow()){S.seen[S.page]=true;resumePage=S.page}S.page="start";closeBon();save();render();window.scrollTo({top:0});break}
-    case "orders":{if(inFlow()&&hasDraft())resumePage=S.page;S.page="orders";pdfMsg=null;closeBon();save();loadOrders();window.scrollTo({top:0});break}
+    case "afroep":case "orders":{if(b.dataset.act==="afroep")UI.ordersFilter="Afroep";else if(UI.ordersFilter==="Afroep")UI.ordersFilter="Alle";if(inFlow()&&hasDraft())resumePage=S.page;S.page="orders";pdfMsg=null;closeBon();save();loadOrders();window.scrollTo({top:0});break}
     case "oall":UI.ordersAll=!UI.ordersAll;loadOrders();break;
     case "logout":if(confirm("Uitloggen op dit apparaat?"))logout();break;
     case "beheer":if(!isAdmin())break;if(inFlow()&&hasDraft())resumePage=S.page;S.page="beheer";closeBon();save();loadBeheer();window.scrollTo({top:0});break;
