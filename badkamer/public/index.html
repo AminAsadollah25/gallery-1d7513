@@ -1292,7 +1292,7 @@ function orderFields(status){
   txt(ORD.delen,D.length>1?JSON.stringify(D.map((x,i)=>({deel:i+1,deal:x.deal,omschrijving:x.pakket?.naam||x.deal,bedrag:x.tot}))):"");
   f[ORD.pakketprijs]=d.tot.pp;if(d.tot.marge!=null){f[ORD.marge]=Math.round(d.tot.marge*1000)/1000;f[ORD.margeEur]=Math.round(d.tot.margeEur/1.21)}else if(bestaat){f[ORD.marge]=null;f[ORD.margeEur]=null}f[ORD.upgradesTotaal]=d.tot.ups;num(ORD.korting,d.tot.k);f[ORD.totaal]=d.tot.tot;num(ORD.aanbetaling,d.tot.aan);num(ORD.alBetaald,d.tot.al);
   txt(ORD.uitvoer,d.plan.uitvoer);sel(ORD.meetdatum,d.plan.meetdatum);sel(ORD.afroep,d.plan.afroep);txt(ORD.afspraken,d.plan.afspraken);txt(ORD.intern,d.plan.intern);
-  txt(ORD.nogTeKiezen,d.later.join(", "));f[ORD.akkoord]=!!S.akkoord;txt(ORD.sig,S.sig);
+  txt(ORD.nogTeKiezen,d.later.join(", "));f[ORD.akkoord]=!!S.akkoord;if(!S.afroep||S.sig)txt(ORD.sig,S.sig);
   const st={...S};delete st.sig;delete st.editId;delete st.editNr;delete st.editLineIds;delete st.seen;["stempels","conceptId","bewaard","autoStop","editStatus"].forEach(k=>delete st[k]);st.page=inFlow()?S.page:resumePage||"controle";
   f[ORD.json]=JSON.stringify({v:3,S:st,doc:d,inhoud:gkInhoud(d)});
   return f;
@@ -1385,7 +1385,7 @@ function openOrder(id){
   if(o.id===orderId()&&resumePage&&o.status==="Concept"&&inhoudNu()!==S.bewaard&&(!j.S.stempel||(S.stempels||[]).includes(j.S.stempel))){const p=resumePage;resumePage=null;go(p);return}
   if(!conceptWeg())return;
   if(o.id!==orderId())bijlWis();
-  S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null,editStatus:o.status,conceptId:null,stempels:j.S.stempel?[j.S.stempel]:[],autoStop:""});
+  S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:j.S.afroep&&!j.S.afroep.klaar?"":o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null,editStatus:o.status,conceptId:null,stempels:j.S.stempel?[j.S.stempel]:[],autoStop:""});
   markeerOudSchema();pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;autoStand="";
   // Een concept gaat verder op de stap waar het bleef
   S.page=o.status==="Concept"&&pages().some(p=>p.id===j.S.page)?j.S.page:"controle";render();S.bewaard=inhoudNu();save();window.scrollTo({top:0});
