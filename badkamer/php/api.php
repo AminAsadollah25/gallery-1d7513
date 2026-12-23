@@ -156,6 +156,7 @@ function at(string $method, string $path, array $opt = []) {
 }
 function out(array $r): array { $o = ['id' => $r['id'] ?? null]; if (isset($r['createdTime'])) $o['createdTime'] = $r['createdTime']; $o['cellValuesByFieldId'] = obj($r['fields'] ?? []); return $o; }
 function cells(array $r): array { $c = $r['cellValuesByFieldId']; return is_array($c) ? $c : (array)$c; }
+function stempelVan($json): string { $d = json_decode((string)($json ?? ''), true); return is_array($d) ? (string)($d['S']['stempel'] ?? '') : ''; }
 function lijst(string $table, array $query): array {
   $res = at('GET', $table, ['query' => array_merge(['returnFieldsByFieldId' => 'true'], $query)]);
   return array_map('out', $res['records'] ?? []);
@@ -399,6 +400,14 @@ $ACTIONS = [
     $f = pick($p['fields'] ?? null, ORD_WRITE);
     $id = $p['id'] ?? null;
     if ($id !== null && !isRec($id)) throw new Fail(400, 'bad_request', 'Ongeldige order.');
+    // Een nieuwe order die dit apparaat al eerder stuurde (antwoord kwijt, pagina herladen): bijwerken, niet dubbel aanmaken
+    $sleutel = $p['sleutel'] ?? null;
+    if (!$id && is_string($sleutel) && preg_match('/^[a-z0-9]{10,40}$/D', $sleutel)) {
+      // Mislukt het zoeken, dan toch opslaan: een order mag hierop nooit blijven hangen
+      try { $al = lijst(T['ord'], ['filterByFormula' => 'FIND(' . str($sleutel) . ',{Formulierdata}&"")', 'maxRecords' => 1]); }
+      catch (Throwable $e) { $al = []; }
+      if ($al) $id = $al[0]['id'];
+    }
     if (!$id && isCtrl($u)) throw new Fail(403, 'forbidden', 'Een controleur kan geen nieuwe order maken. Open een bestaande order via Alle orders.');
     $bestaand = null;
     if ($id) {
@@ -413,6 +422,17 @@ $ACTIONS = [
       $f[ORD_OPSLAG] = $u['opslag'] ?? 0;
     }
     if (!empty($f[O['status']]) && $f[O['status']] !== 'Concept' && $f[O['status']] !== 'Getekend') throw new Fail(400, 'bad_request', 'Ongeldige status.');
+    if (!empty($p['auto'])) {
+      // Automatisch bewaren raakt alleen concepten en overschrijft nooit werk van een ander apparaat
+      if (($f[O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen concepten worden automatisch bewaard.');
+      if ($bestaand) {
+        if (($bestaand['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(409, 'conflict', 'Deze order is al getekend. Wijzigingen worden niet automatisch bewaard.');
+        if (($bestaand['fields'][GK['status']] ?? null) === 'Aangevraagd') throw new Fail(409, 'bad_request', 'Deze order wacht op goedkeuring.');
+        $stempel = stempelVan($bestaand['fields'][JSON_VELD] ?? null);
+        $basis = $p['basis'] ?? null;
+        if ($stempel !== '' && !(is_array($basis) && in_array($stempel, $basis, true))) throw new Fail(409, 'conflict', 'Deze order is op een ander apparaat gewijzigd.');
+      }
+    }
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
     // tekenen kan alleen met goedkeuring van een beheerder
     $m = $f[MARGE_VELD] ?? null;

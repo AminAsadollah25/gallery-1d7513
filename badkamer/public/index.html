@@ -828,7 +828,10 @@ let dupe={key:"",items:[]},dupeTimer=null;
 let orders={state:"idle",items:[],err:null};
 let pdfMsg=null,lastTot=null,lastView=null;
 window.claude?.hot?.snapshot?.(()=>({S,km:UI.km,result}));
-function save(){store.set(DRAFT,S);if(S.verkoper)store.set(SELLER,S.verkoper);if(S.plaats)store.set(PLACE,S.plaats)}
+let autoTimer=null,autoBezig=null,autoLaatst=0,autoStand="";
+const AUTO_WACHT=5000,AUTO_TUSSEN=15000;
+function planAuto(ms=AUTO_WACHT){clearTimeout(autoTimer);autoTimer=setTimeout(()=>autoBewaar(),Math.max(ms,autoLaatst+AUTO_TUSSEN-Date.now()))}
+function save(){store.set(DRAFT,S);if(S.verkoper)store.set(SELLER,S.verkoper);if(S.plaats)store.set(PLACE,S.plaats);planAuto()}
 const hasDraft=()=>!!(S.klant.naam||S.deal||Object.keys(S.upg).length);
 
 /* ================= pakketten: naam en embleem ================= */
@@ -1220,25 +1223,28 @@ function checkDupe(){
 
 /* ================= opslaan ================= */
 function orderFields(status){
+  // sleutel herkent deze order bij het opnieuw versturen; stempel herkent wie er het laatst schreef
+  S.sleutel=S.sleutel||nieuwId();S.stempel=nieuwId();S.stempels=[...(S.stempels||[]),S.stempel].slice(-8);
+  const bestaat=!!orderId();
   const d=docAll(),D=d.delen,k=d.klant,f={},put=(id,v)=>{if(v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))f[id]=v},clr=id=>{f[id]=null};
   put(ORD.omschrijving,D.length>1?`${D.map(x=>x.deal).join(" + ")} – ${k.naam.trim()}`:dealCfg().model==="badkamer"?`Badkamer ${d.pakket?.code||""} – ${k.naam.trim()}`:`${S.deal} – ${k.naam.trim()}`);
   put(ORD.status,status);put(ORD.verkoper,d.verkoper);put(ORD.orderdatum,d.datum);
   if(k.relatieId)put(ORD.relatie,[k.relatieId]); // nooit leegmaken bij bewerken: de server bewaakt de bestaande koppeling
-  const txt=(id,v)=>{v=String(v||"").trim();v?put(id,v):S.editId&&clr(id)};
+  const txt=(id,v)=>{v=String(v||"").trim();v?put(id,v):bestaat&&clr(id)};
   txt(ORD.klantnaam,k.naam);txt(ORD.adres,k.adres);txt(ORD.postcode,k.postcode);txt(ORD.plaats,k.plaats);txt(ORD.tel1,k.tel1);txt(ORD.tel2,k.tel2);txt(ORD.email,k.email);txt(ORD.idnr,k.idnr);
   txt(ORD.aflever,k.afleverIdem?"":k.aflever);
-  const sel=(id,v)=>{v?put(id,v):S.editId&&clr(id)};sel(ORD.woningtype,k.woningtype);sel(ORD.parkeren,k.parkeren);sel(ORD.medium,k.medium);sel(ORD.deal,d.deal);
-  const num=(id,v)=>{v!=null&&v!==0?put(id,v):S.editId&&clr(id)};num(ORD.budget,alleSecties().filter(o=>dealCfg(o).model==="toilet").reduce((a,o)=>a+(Number(o.budget)||0),0)||null);
+  const sel=(id,v)=>{v?put(id,v):bestaat&&clr(id)};sel(ORD.woningtype,k.woningtype);sel(ORD.parkeren,k.parkeren);sel(ORD.medium,k.medium);sel(ORD.deal,d.deal);
+  const num=(id,v)=>{v!=null&&v!==0?put(id,v):bestaat&&clr(id)};num(ORD.budget,alleSecties().filter(o=>dealCfg(o).model==="toilet").reduce((a,o)=>a+(Number(o.budget)||0),0)||null);
   const app=k.woningtype==="Appartement",bp=k.parkeren==="Betaald parkeren";
   txt(ORD.verdieping,app?k.verdieping:"");sel(ORD.lift,app?k.lift:"");txt(ORD.parkeerkosten,bp?parkTxt(k.parkeerkosten):"");txt(ORD.extra,S.extra);txt(ORD.gemeente,k.gemeente);txt(ORD.provincie,k.provincie);
   f[ORD.toilet]=D.some(x=>x.toilet);f[ORD.bad]=D.some(x=>x.bad);
-  const pk=[...new Set(D.map(x=>x.pakket?.id).filter(Boolean))];pk.length?put(ORD.pakket,pk):S.editId&&(f[ORD.pakket]=[]);
+  const pk=[...new Set(D.map(x=>x.pakket?.id).filter(Boolean))];pk.length?put(ORD.pakket,pk):bestaat&&(f[ORD.pakket]=[]);
   // Meerdere delen: per deel de deal en het bedrag, zodat Exact één regel per deel krijgt
   txt(ORD.delen,D.length>1?JSON.stringify(D.map((x,i)=>({deel:i+1,deal:x.deal,omschrijving:x.pakket?.naam||x.deal,bedrag:x.tot}))):"");
-  f[ORD.pakketprijs]=d.tot.pp;if(d.tot.marge!=null){f[ORD.marge]=Math.round(d.tot.marge*1000)/1000;f[ORD.margeEur]=Math.round(d.tot.margeEur/1.21)}else if(S.editId){f[ORD.marge]=null;f[ORD.margeEur]=null}f[ORD.upgradesTotaal]=d.tot.ups;num(ORD.korting,d.tot.k);f[ORD.totaal]=d.tot.tot;num(ORD.aanbetaling,d.tot.aan);num(ORD.alBetaald,d.tot.al);
+  f[ORD.pakketprijs]=d.tot.pp;if(d.tot.marge!=null){f[ORD.marge]=Math.round(d.tot.marge*1000)/1000;f[ORD.margeEur]=Math.round(d.tot.margeEur/1.21)}else if(bestaat){f[ORD.marge]=null;f[ORD.margeEur]=null}f[ORD.upgradesTotaal]=d.tot.ups;num(ORD.korting,d.tot.k);f[ORD.totaal]=d.tot.tot;num(ORD.aanbetaling,d.tot.aan);num(ORD.alBetaald,d.tot.al);
   txt(ORD.uitvoer,d.plan.uitvoer);sel(ORD.meetdatum,d.plan.meetdatum);sel(ORD.afroep,d.plan.afroep);txt(ORD.afspraken,d.plan.afspraken);txt(ORD.intern,d.plan.intern);
   txt(ORD.nogTeKiezen,d.later.join(", "));f[ORD.akkoord]=!!S.akkoord;txt(ORD.sig,S.sig);
-  const st={...S};delete st.sig;delete st.editId;delete st.editNr;delete st.editLineIds;delete st.seen;
+  const st={...S};delete st.sig;delete st.editId;delete st.editNr;delete st.editLineIds;delete st.seen;["stempels","conceptId","bewaard","autoStop","editStatus"].forEach(k=>delete st[k]);st.page=inFlow()?S.page:resumePage||"controle";
   f[ORD.json]=JSON.stringify({v:3,S:st,doc:d,inhoud:gkInhoud(d)});
   return f;
 }
@@ -1253,10 +1259,13 @@ function lineFields(orderId){
 }
 async function submit(status){
   if(busy||!data.live||missing(status).length)return;
+  if(S.autoStop&&!confirm(S.autoStop+" Toch opslaan en die wijziging overschrijven?"))return;
   busy=true;submitErr=null;render();
+  clearTimeout(autoTimer);if(autoBezig)await autoBezig; // eerst afwachten, anders ontstaat er een dubbele order
   const editing=!!S.editId;let order;
   try{
-    const p=await api("saveOrder",{id:editing?S.editId:null,fields:orderFields(status)});
+    const fields=orderFields(status);
+    const p=await api("saveOrder",{id:orderId(),fields,sleutel:S.sleutel});
     order=p?.records?.[0];if(!order?.id)throw {code:"tool_error",message:"Geen order teruggekregen."};
   }catch(e){busy=false;if(e?.code==="goedkeuring"){S.goedk=null;submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
   const doc=docAll();
@@ -1320,13 +1329,60 @@ async function loadOrders(){
 }
 function parseOrder(o){try{const j=JSON.parse(o.json);return j&&j.S?j:null}catch{return null}}
 // Er is maar plek voor één order in bewerking op dit apparaat: nooit stilletjes weggooien
-const conceptWeg=()=>!(resumePage&&hasDraft())||confirm(`Er staat nog een order in bewerking${S.klant.naam?" ("+S.klant.naam+")":""}. Wat niet is opgeslagen, gaat verloren. Doorgaan?`);
+const conceptWeg=()=>!(resumePage&&hasDraft())||(online()&&!BIJL.length)||confirm(`Er staat nog een order in bewerking${S.klant.naam?" ("+S.klant.naam+")":""}. Wat niet is opgeslagen, gaat verloren. Doorgaan?`);
 function openOrder(id){
-  const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j||!conceptWeg())return;
-  if(o.id!==S.editId)bijlWis();
-  S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null});
-  markeerOudSchema();pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;S.page="controle";save();render();window.scrollTo({top:0});
+  const o=orders.items.find(x=>x.id===id),j=o&&parseOrder(o);if(!j)return;
+  // Staat deze order al op dit apparaat met wijzigingen die nog niet online zijn, dan daarmee verder
+  if(o.id===orderId()&&resumePage&&o.status==="Concept"&&inhoudNu()!==S.bewaard&&(!j.S.stempel||(S.stempels||[]).includes(j.S.stempel))){const p=resumePage;resumePage=null;go(p);return}
+  if(!conceptWeg())return;
+  if(o.id!==orderId())bijlWis();
+  S=Object.assign(blank(),j.S,{opslag:j.S.opslag??0,sig:o.sig||"",editId:o.id,editNr:o.nr,editLineIds:o.lines,seen:{},goedk:o.goedk?.status?o.goedk:null,editStatus:o.status,conceptId:null,stempels:j.S.stempel?[j.S.stempel]:[],autoStop:""});
+  markeerOudSchema();pages().forEach(p=>S.seen[p.id]=true);resumePage=null;result=null;submitErr=null;autoStand="";
+  // Een concept gaat verder op de stap waar het bleef
+  S.page=o.status==="Concept"&&pages().some(p=>p.id===j.S.page)?j.S.page:"controle";render();S.bewaard=inhoudNu();save();window.scrollTo({top:0});
 }
+
+/* ================= automatisch bewaren ================= */
+// Alleen concepten: een nieuwe order, of een bestaande die nog Concept is. Een getekende order wijzigt nooit vanzelf.
+// Bijlagen blijven op dit apparaat tot de verkoper zelf opslaat.
+const nieuwId=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const orderId=()=>S.editId||S.conceptId||null;
+const AUTO_NIET=new Set(["page","seen","sleutel","stempel","stempels","conceptId","bewaard","autoStop","editStatus","editId","editNr","editLineIds","goedk"]);
+function inhoudNu(){const t=JSON.stringify(S,(k,v)=>AUTO_NIET.has(k)?undefined:v);let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+"."+t.length}
+const online=()=>!!orderId()&&S.bewaard===inhoudNu();
+const autoMag=()=>!!(data.live&&ME&&!isCtrl()&&!busy&&!UI.gkBusy&&!S.autoStop&&S.page!=="done"&&(!S.editId||S.editStatus==="Concept")&&S.goedk?.status!=="Aangevraagd"&&S.klant.naam.trim()&&S.deal&&!missing("Concept").length);
+const autoVuil=()=>autoMag()&&inhoudNu()!==S.bewaard;
+const AUTO_TEKST={bezig:"Bewaren…",ok:"Bewaard",fout:"Niet online bewaard"};
+const autoTekst=()=>autoStand?" · "+AUTO_TEKST[autoStand]:"";
+function autoToon(stand){autoStand=stand;const el=$("#autos");if(el)el.textContent=autoTekst()}
+async function autoBewaar(){
+  if(autoBezig){planAuto();return}
+  if(!autoVuil())return;
+  let gelukt=false;autoBezig=autoStuur();
+  try{gelukt=await autoBezig}finally{autoBezig=null}
+  if(gelukt&&autoVuil())planAuto();
+}
+async function autoStuur(){
+  const basis=[...(S.stempels||[])],id=orderId(),inhoud=inhoudNu();let sleutel=S.sleutel;
+  try{
+    const fields=orderFields("Concept");sleutel=S.sleutel;store.set(DRAFT,S);
+    autoLaatst=Date.now();autoToon("bezig");
+    const p=await api("saveOrder",{id,fields,auto:true,basis,sleutel});
+    const nid=p?.records?.[0]?.id;if(!nid)throw {code:"tool_error"};
+    if(S.sleutel!==sleutel)return false; // intussen staat er een andere order open
+    if(!S.editId)S.conceptId=nid;
+    S.bewaard=inhoud;store.set(DRAFT,S);autoToon("ok");return true;
+  }catch(e){
+    if(S.sleutel!==sleutel)return false;
+    autoToon("fout");
+    if(e?.code==="conflict"){S.autoStop=e.message||"Deze order is elders gewijzigd.";store.set(DRAFT,S);
+      if($("#kov").hidden)dialoog(`<h3>Niet meer automatisch bewaard</h3><p>${esc(S.autoStop)} Open de order opnieuw via Mijn orders om met de laatste versie verder te gaan.</p>`,"Begrepen",async()=>true)}
+    else if(ambiguous(e))planAuto(60000);
+    return false;
+  }
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){clearTimeout(autoTimer);autoBewaar()}});
+window.addEventListener("online",()=>planAuto(1000));
 
 /* ================= bijlagen ================= */
 // Bestanden blijven in de browser (IndexedDB) tot de order is opgeslagen; dan gaan ze naar Airtable.
@@ -1394,7 +1450,11 @@ let gkTimer=null;
 function pollGoedk(){clearTimeout(gkTimer);if(S.goedk?.status!=="Aangevraagd"||!S.editId)return;
   gkTimer=setTimeout(async()=>{try{const r=await api("orderStatus",{id:S.editId});if(r.goedkeuring&&r.goedkeuring.status!==S.goedk?.status){S.goedk=r.goedkeuring;save();render()}}catch{}pollGoedk()},10000)}
 // Concept opslaan zodat de aanvraag of de code bij een order hoort
-async function gkConcept(){const p=await api("saveOrder",{id:S.editId||null,fields:orderFields("Concept")});const id=p?.records?.[0]?.id;if(!id)throw {message:"Geen order teruggekregen."};S.editId=id;return id}
+async function gkConcept(){
+  if(S.autoStop)throw {message:S.autoStop+" Open de order opnieuw via Mijn orders."};
+  clearTimeout(autoTimer);if(autoBezig)await autoBezig;
+  const fields=orderFields("Concept"),p=await api("saveOrder",{id:orderId(),fields,sleutel:S.sleutel});const id=p?.records?.[0]?.id;if(!id)throw {message:"Geen order teruggekregen."};
+  S.editId=id;S.conceptId=null;S.editStatus="Concept";S.bewaard=inhoudNu();save();return id}
 function gkReden(){const r=(UI.gkReden??S.goedk?.reden??"").trim();if(!r){UI.gkErr="Geef eerst een korte reden voor het management.";render();return null}return r}
 async function vraagGoedkeuring(){const reden=gkReden();if(!reden)return;
   const mC=missing("Concept");if(mC.length){UI.gkErr="Nog nodig: "+mC.map(m=>m[1]).join(", ");render();return}
@@ -1590,7 +1650,7 @@ const opt=(attrs,pressed,icon,t,d)=>`<button type="button" class="opt" ${attrs} 
 function pStart(){
   const draft=resumePage&&hasDraft();
   return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${mijnNaam()?"Hoi "+esc(mijnNaam().split(" ")[0])+".":"Welkom."} <span>${isCtrl()?"Klaar voor de eindcontrole?":"Klaar voor een nieuwe badkamer?"}</span></h1>
-    <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard op dit apparaat.</p></div>
+    <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard, met klant en deal ingevuld ook online als concept.</p></div>
     ${draft?`<div class="resume"><b>Order in bewerking${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
     <div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>
     <div class="me"><span class="av">${esc(initials(mijnNaam()))}</span><div><b>${esc(mijnNaam()||"…")}</b><span>${rolNaam(ME?.rol)} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
@@ -2103,7 +2163,8 @@ function renderFoot(){
   const sub=warned?`<span class="w">Nog leeg: ${esc(miss.map(m=>m[1]).join(", "))}</span>`
     :last&&mG.length?`<span class="w">Nog nodig: ${esc(mG.map(m=>m[1]).join(", "))}</span>`
     :`<span><span class="only-d">incl. btw</span><button class="link only-m" data-act="openbon">Overzicht</button></span>`;
-  patch($("#footIn"),`<div class="tot"><b class="num tot-v" data-count="${t.tot}">${eur(t.tot)}</b>${margeBtn(t)}${sub}</div><button class="btn ghost back" data-act="prev">Terug</button>${next}`);
+  const auto=`<span id="autos">${autoTekst()}</span>`;
+  patch($("#footIn"),`<div class="tot"><b class="num tot-v" data-count="${t.tot}">${eur(t.tot)}</b>${margeBtn(t)}${sub.replace(/<\/span>$/,auto+"</span>")}</div><button class="btn ghost back" data-act="prev">Terug</button>${next}`);
 }
 function renderView(){
   let h;
@@ -2152,7 +2213,7 @@ if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levk
 function go(id){
   const from=curIdx(),toI=pages().findIndex(p=>p.id===id);
   navDir=(toI<0||from<0)?(id==="start"?"back":"fwd"):(toI<from?"back":"fwd");
-  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;pdfMsg=null;closeBon();save();
+  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;pdfMsg=null;closeBon();save();planAuto(800);
   document.documentElement.dataset.dir=navDir;
   if(document.startViewTransition&&!reduceMotion()){vtRunning=true;const vt=document.startViewTransition(()=>{render();window.scrollTo({top:0})});vt.finished.finally(()=>{vtRunning=false})}
   else{render();window.scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}
@@ -2320,7 +2381,7 @@ document.addEventListener("click",e=>{
   switch(d.act){
     case "start":{if(isCtrl()||!conceptWeg())break;bijlWis();const v=mijnNaam(),dt=S.orderdatum,pl=S.plaats;if(resumePage&&hasDraft()||S.editId){S=blank();S.verkoper=v;S.orderdatum=dt;S.plaats=pl}resumePage=null;result=null;go("klant");break}
     case "resume":{const p=resumePage;resumePage=null;go(p||"klant");break}
-    case "reset":{if(!conceptWeg())break;bijlWis();const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
+    case "reset":{if(!(orderId()?confirm("Van dit apparaat halen? De opgeslagen versie blijft in Mijn orders staan."+(online()&&!BIJL.length?"":" Wijzigingen die nog niet online zijn en bijlagen gaan verloren.")):conceptWeg()))break;bijlWis();const v=mijnNaam();S=blank();S.verkoper=v;resumePage=null;save();render();break}
     case "home":{if(inFlow()){S.seen[S.page]=true;resumePage=S.page}S.page="start";closeBon();save();render();window.scrollTo({top:0});break}
     case "orders":{if(inFlow()&&hasDraft())resumePage=S.page;S.page="orders";pdfMsg=null;closeBon();save();loadOrders();window.scrollTo({top:0});break}
     case "oall":UI.ordersAll=!UI.ordersAll;loadOrders();break;

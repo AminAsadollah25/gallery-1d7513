@@ -80,6 +80,7 @@ const out = r => ({ id: r.id, createdTime: r.createdTime, cellValuesByFieldId: r
 const list = async (table, query) => (await at("GET", table, { query: { returnFieldsByFieldId: true, ...query } })).records.map(out);
 
 // Zoektekst veilig in een Airtable-formule zetten
+const stempelVan = json => { try { return String(JSON.parse(json).S.stempel || ""); } catch { return ""; } };
 const str = s => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 // Telefoonnummer: alleen cijfers, zonder 0031/+31/0 vooraan, zodat 06…, +316… en 00316… elkaar vinden
 function phoneDigits(s) {
@@ -286,9 +287,15 @@ const actions = {
     return { records };
   },
 
-  saveOrder: async ({ id, fields, totp }, u) => {
+  saveOrder: async ({ id, fields, totp, auto, basis, sleutel }, u) => {
     const f = pick(fields, ORD_WRITE);
     if (id != null && !isRec(id)) throw new Fail(400, "bad_request", "Ongeldige order.");
+    // Een nieuwe order die dit apparaat al eerder stuurde (antwoord kwijt, pagina herladen): bijwerken, niet dubbel aanmaken
+    if (!id && typeof sleutel === "string" && /^[a-z0-9]{10,40}$/.test(sleutel)) {
+      // Mislukt het zoeken, dan toch opslaan: een order mag hierop nooit blijven hangen
+      const al = await list(T.ord, { filterByFormula: `FIND(${str(sleutel)},{Formulierdata}&"")`, maxRecords: 1 }).catch(() => []);
+      if (al[0]) id = al[0].id;
+    }
     if (!id && isCtrl(u)) throw new Fail(403, "forbidden", "Een controleur kan geen nieuwe order maken. Open een bestaande order via Alle orders.");
     let bestaand = null;
     if (id) {
@@ -303,6 +310,16 @@ const actions = {
       f[ORD_OPSLAG] = u.opslag || 0;
     }
     if (f[O.status] && f[O.status] !== "Concept" && f[O.status] !== "Getekend") throw new Fail(400, "bad_request", "Ongeldige status.");
+    if (auto) {
+      // Automatisch bewaren raakt alleen concepten en overschrijft nooit werk van een ander apparaat
+      if (f[O.status] !== "Concept") throw new Fail(400, "bad_request", "Alleen concepten worden automatisch bewaard.");
+      if (bestaand) {
+        if (bestaand.fields?.[O.status] !== "Concept") throw new Fail(409, "conflict", "Deze order is al getekend. Wijzigingen worden niet automatisch bewaard.");
+        if (bestaand.fields?.[GK.status] === "Aangevraagd") throw new Fail(409, "bad_request", "Deze order wacht op goedkeuring.");
+        const stempel = stempelVan(bestaand.fields?.[JSON_VELD]);
+        if (stempel && !(Array.isArray(basis) && basis.includes(stempel))) throw new Fail(409, "conflict", "Deze order is op een ander apparaat gewijzigd.");
+      }
+    }
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
     // tekenen kan alleen met goedkeuring van een beheerder
     const m = f[MARGE_VELD], mOk = typeof m === "number", korting = Number(f[KORTING_VELD]) || 0;
