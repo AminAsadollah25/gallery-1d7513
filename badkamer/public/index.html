@@ -964,17 +964,22 @@ const bedragTxt=n=>Number.isInteger(n)?eur(n):eurC(n);
 const termijnNoot=x=>x.voldaan>=x.bedrag?"al betaald":x.voldaan>0?`${bedragTxt(x.voldaan)} al betaald, nog ${bedragTxt(r2(x.bedrag-x.voldaan))} · ${x.wanneer}`:x.wanneer;
 function totals(ov){const t=totalsRuw(ov),b=afroepDeel();if(!b)return t;
   const k=afroepKorting(b,t);if(Math.abs(k-t.k)<0.005)return t;S.pay.korting=k||null;return totalsRuw(ov)}
+// Kostprijs van pakket en regels. Overig met eigen prijs telt zonder marge (inkoop = verkoop)
+function kostVan(p,regels){const ontbreekt=[];let kost=0;
+  if(p?.kost>0)kost+=p.kost;else ontbreekt.push("Pakket "+(p?p.code||pTitel(p)||"":""));
+  regels.forEach(l=>{if(!(l.sum>0))return;if(l.u.overig){kost+=l.sum;return}const c=l.u.meer?l.u.kost:(l.u.kost>0?r2(l.u.kost*l.qty):null);
+    if(c!=null)kost+=c;else ontbreekt.push(l.u.meer?l.label:l.u.naam)});
+  return {kost,ontbreekt}}
 function totalsRuw(ov){const md=dealCfg().model,regels=prijsRegels(),ups=r2(regels.reduce((a,l)=>a+l.sum,0)),k=Math.max(0,S.pay.korting||0),lev=levDelta(ov);let p=null,pp=0,base=0,m,ontbreekt=[];
-  if(md==="vloer"){const v=vloerCalc();p=v.pak;pp=v.prijs;base=v.kost;const tot=Math.max(0,pp+ups-k);m=base?marge(tot,base+ups):marge(0,0)}
+  // Tegelvloer: een upgrade zonder kostprijs telt voor zijn verkoopprijs mee (voorzichtig: geen marge)
+  if(md==="vloer"){const v=vloerCalc();p=v.pak;pp=v.prijs;const tot=Math.max(0,pp+ups-k);
+    base=v.kost?r2(v.kost+regels.reduce((a,l)=>a+(l.u.kost>0&&!l.u.overig?r2(l.u.kost*l.qty):l.sum),0)):v.kost;m=base?marge(tot,base):marge(0,0)}
   else if(md==="materiaal"){const mt=matCalc();pp=mt.som;base=mt.kost;const tot=Math.max(0,pp-k);m=base?marge(tot,base):marge(0,0)}
-  else if(md==="toilet"){p=pakket();base=p?p.prijs:0;pp=S.klant.budget>0?S.klant.budget:0;const tot=Math.max(0,pp+ups-k);m=marge(pp?tot:0,base+ups+lev)}
+  else if(md==="toilet"){p=pakket();pp=S.klant.budget>0?S.klant.budget:0;const tot=Math.max(0,pp+ups-k),c=kostVan(p,regels);ontbreekt=c.ontbreekt;
+    base=ontbreekt.length?0:r2(c.kost+lev);m=ontbreekt.length?{...marge(0,0),sale:tot}:marge(pp?tot:0,base)}
   else{p=pkgChosen()?pakket():null;pp=p?(afroepDeel()?.pak===p.id?afroepDeel().pp:p.prijs):0;const tot=Math.max(0,pp+ups-k);
-    // Kostprijs: pakket + per regel; Overig met eigen prijs telt zonder marge (inkoop = verkoop)
-    let kost=0;if(p){if(p.kost>0)kost+=p.kost;else ontbreekt.push("Pakket "+(p.code||pTitel(p)||""))}
-    regels.forEach(l=>{if(!(l.sum>0))return;if(l.u.overig){kost+=l.sum;return}const c=l.u.meer?l.u.kost:(l.u.kost>0?r2(l.u.kost*l.qty):null);
-      if(c!=null)kost+=c;else ontbreekt.push(l.u.meer?l.label:l.u.naam)});
-    sanZonderPrijs().forEach(x=>ontbreekt.push(x+" (geen prijs)"));
-    base=p&&!ontbreekt.length?r2(kost+lev):0;m=p&&!ontbreekt.length?marge(tot,base):{...marge(0,0),sale:tot}}
+    if(p){const c=kostVan(p,regels);ontbreekt=c.ontbreekt;sanZonderPrijs().forEach(x=>ontbreekt.push(x+" (geen prijs)"));base=ontbreekt.length?0:r2(c.kost+lev)}
+    m=p&&!ontbreekt.length?marge(tot,base):{...marge(0,0),sale:tot}}
   const tot=Math.max(0,pp+ups-k);
   return {p,pp,base,ups,k,tot,lev,m,ontbreekt,aan:S.pay.custom>0?S.pay.custom:0,al:S.pay.alBetaald||0}}
 /* ================= Afroep (tweede afspraak) =================
