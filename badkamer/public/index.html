@@ -1230,7 +1230,7 @@ async function api(action,payload){
   try{r=await fetch("/api",{method:"POST",headers:{"content-type":"application/json","x-access-code":store.get(CODE_KEY)||""},body:JSON.stringify({action,payload})})}
   catch{throw {code:"network"}}
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){if(r.status===401&&action!=="ping"){store.del(CODE_KEY);showGate("Je code werkt niet meer (misschien is er een nieuwe gemaakt). Vraag je beheerder om je code.")}throw {code:j.code||"http_"+r.status,message:j.message}}
+  if(!r.ok){if(r.status===401&&action!=="ping"){store.del(CODE_KEY);showGate("Je code werkt niet meer (misschien is er een nieuwe gemaakt). Vraag je beheerder om je code.")}throw {code:j.code||"http_"+r.status,message:j.message,marge:j.marge}}
   return j;
 }
 const cell=(r,f)=>r.cellValuesByFieldId?.[f];
@@ -1327,7 +1327,7 @@ async function submit(status){
     const fields=orderFields(status);
     const p=await api("saveOrder",{id:orderId(),fields,sleutel:S.sleutel});
     order=p?.records?.[0];if(!order?.id)throw {code:"tool_error",message:"Geen order teruggekregen."};
-  }catch(e){busy=false;if(e?.code==="goedkeuring"){S.goedk=null;submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
+  }catch(e){busy=false;if(e?.code==="goedkeuring"){S.goedk=null;if(e.marge!==undefined)S.serverMarge={m:e.marge,inhoud:gkInhoud()};submitErr=e.message;render();return}submitErr=errText(e)+(ambiguous(e)?" Kijk eerst in Mijn orders of de order toch is opgeslagen, voordat je opnieuw opslaat.":"");render();return}
   const doc=docAll();
   result={afroep:!!S.afroep,id:order.id,nr:cell(order,ORD.ordernummer)??S.editNr,wijzig:editing&&status==="Getekend"&&!!(cell(order,ORD.ordernummer)??S.editNr),status,doc,sig:S.sig,pending:lineFields(order.id),oldLines:editing?[...S.editLineIds]:[],lineErr:null,delErr:null,exact:null,pdf:null,goedk:status==="Concept"?(goedkInfo().nodig?"nodig":"ok"):"ok",bijl:[...BIJL],bijlOk:0,bijlErr:null};
   // De bijlagen zitten nu in result.bijl; ze mogen niet bij de volgende order terechtkomen
@@ -1502,7 +1502,8 @@ function dialoog(html,knop,ok){const m=$("#kov");m.innerHTML=`<form class="kov-s
 const cent=v=>Math.round((Number(v)||0)*100);
 const gkInhoud=(d=docAll())=>JSON.stringify([cent(d.tot.tot),cent(d.tot.k),d.extra||"",d.delen.map(x=>[x.deal,x.pakket?.id||"",cent(x.tot),
   x.upg.map(u=>[u.id,u.label||u.naam,u.qty,cent(u.prijs)]),x.san.map(y=>[y.type,y.label,y.code,y.aantal,cent(y.prijs),y.later?1:0])])]);
-function goedkInfo(){const t=totalsAll(),p=t.m.pct,g=S.goedk||{};
+// Rekent de server anders (bijv. een kostprijs is intussen gewijzigd), dan geldt zijn marge voor de goedkeuring
+function goedkInfo(){const t=totalsAll(),sm=S.serverMarge,p=sm&&sm.inhoud===gkInhoud()?sm.m:t.m.pct,g=S.goedk||{};
   // Marge onder 35%, of korting terwijl de marge onbekend is (een kostprijs ontbreekt)
   const nodig=p!=null?p<MARGE_MIN:t.k>0,geldig=g.status==="Goedgekeurd"&&typeof g.marge==="number"&&(p==null||p>=g.marge-0.0005)&&g.versie===gkInhoud();
   return {nodig:nodig&&!geldig,geldig:nodig&&geldig,g,p,onbekend:p==null}}
@@ -1527,7 +1528,7 @@ async function gkMetCode(){const code=UI.totp||"";
   const reden=S.goedk?.status==="Aangevraagd"?(S.goedk.reden||"Goedgekeurd met code"):gkReden();if(!reden)return;
   const mC=missing("Concept");if(mC.length){UI.gkErr="Nog nodig: "+mC.map(m=>m[1]).join(", ");render();return}
   UI.gkBusy="code";UI.gkErr=null;UI.gkCodeFout=false;render();
-  try{const id=await gkConcept();const r=await api("goedkeuringCode",{id,code,reden});clearTimeout(gkTimer);gkTimer=null;
+  try{const id=await gkConcept();const r=await api("goedkeuringCode",{id,code,reden});if(r?.servermarge!=null)S.serverMarge={m:r.servermarge,inhoud:gkInhoud()};clearTimeout(gkTimer);gkTimer=null;
     S.goedk={status:"Goedgekeurd",marge:r?.goedkeuring?.marge??totalsAll().m.pct??0,versie:r?.goedkeuring?.versie||"",reden,door:"management"};UI.totp="";UI.gkWijze=null;save()}
   catch(e){UI.gkErr=e.message||errText(e);UI.gkCodeFout=true;UI.totp=""}
   UI.gkBusy=false;render();if(UI.gkCodeFout)setTimeout(()=>$("#gk-code")?.focus())}

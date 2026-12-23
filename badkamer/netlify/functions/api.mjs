@@ -56,7 +56,7 @@ const ORD_READ = [ANN.info, WN.id, WN.naam, WN.tot, GK.versie, GK.status, GK.mar
 const REG_WRITE = new Set(["fldIFUxv4vB0WHb63", "fldjtj1MRoqJDl32e", "fldfkqPrjBLHn8bve", "fldmLe18tpTrsBqjU", "fldZuTFQlv4OGlK4b", "fldociuEcgRvHyERC", "fldee4jj5m3NEdXB7", "fldU7D2ngw3UhFLrt", "fldVO5mxqJrAjGdyv", "fld52sdBnQBkbkbov", "fldDuNjSVTjYSPflP", "fldUsIrhfylzAbfwJ"]);
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-class Fail extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code } }
+class Fail extends Error { constructor(status, code, message, extra) { super(message); this.status = status; this.code = code; this.extra = extra } }
 
 async function at(method, path, { query, body } = {}) {
   const url = new URL(`https://api.airtable.com/v0/${BASE}/${path}`);
@@ -152,6 +152,151 @@ function totpOk(secret, code) {
   }
   return false;
 }
+// Catalogus: pakketten, opties, leveranciers, onderdelen en de Exact-prijzen
+async function catalogus() {
+  const [pak, upg, lev, ond] = await Promise.all([
+    list(T.pak, { pageSize: 50, "fields[]": PAK_FIELDS }),
+    list(T.upg, { pageSize: 100, "fields[]": UPG_FIELDS }),
+    list(T.lev, { pageSize: 20, "fields[]": ["fldPZgN0Qewbc5BQP", "fldnqmFcifUQNZti3", "fldxiPnZZIWgpgG8K", "flduzpHmvYZp6NYt0"] }).catch(() => []),
+    list(T.ond, { pageSize: 100, "fields[]": ["fldtL67vGDL10ohdI", "fldKR9PpoYcRd75ec"] }).catch(() => []),
+  ]);
+  // Prijzen uit Exact (via de sync in Artikelen) voor pakketten en opties met een Exact artikelcode
+  const codes = [...new Set([...pak.map(r => r.cellValuesByFieldId.fldetoKVHYvjNznUh), ...upg.map(r => r.cellValuesByFieldId.fldAAC4Ezm2nJ0l63)]
+    .map(c => String(c || "").trim()).filter(Boolean))].slice(0, 80);
+  const exact = {};
+  if (codes.length) {
+    const arts = await list(T.art, { filterByFormula: "OR(" + codes.map(c => `{Code}=${str(c)}`).join(",") + ")", "fields[]": ["fldrHdHMKvcA6PX4I", "fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod", "fldwGNsfp08cwG49X", "fld66bhS7SRJYI39U"] }).catch(() => []);
+    for (const a of arts) {
+      const v = a.cellValuesByFieldId;
+      if (!v.fld66bhS7SRJYI39U) exact[v.fldrHdHMKvcA6PX4I] = { prijs: v.fld2sKAFzfXXjvQZw ?? null, kost: v.fldn9o5SSIjqjCQod ?? null, per: v.fldwGNsfp08cwG49X || "" };
+    }
+  }
+  return { pak, upg, lev, ond, exact };
+}
+
+/* ================= Marge op de server =================
+   De kostprijzen komen hier uit Airtable, niet uit de browser: een aangepaste browser kan de goedkeuring
+   onder 35% zo niet omzeilen. Zelfde regels als totals() in index.html en kostprijsVan in api.php: samen wijzigen.
+   Uitkomst: de kostprijs van de hele order, of null als die niet volledig bekend is. */
+const TOT_VELD = "fldYdNEpk7qan0wif", EUR_VELD = "fldljWPPlsWoqx5Ks";
+const MODEL = { "Badkamer renovatie": "badkamer", "Badkamer realisatie": "badkamer", "Toilet renovatie": "toilet", "Tegelvloer": "vloer", "Slabdeal": "materiaal", "Losse afname": "materiaal" };
+const SAN = {
+  meubel: ["badmeubel", "wastafel", "kraan", "clickwaste", "spiegel", "kolomkast"],
+  douche: ["inloopdouche", "douchecabine", "doucheset", "douchegoot", "radiator"],
+  sunshower: ["sunshower"], bad: ["bad", "badkraan"],
+  toilet: ["onderblok", "toiletset", "fontein", "fonteinkraan", "fonteinsifon"],
+  toiletRen: ["fontein", "fonteinkraan", "clickwaste", "fonteinsifon", "spiegel", "fonteinkast", "toiletset", "bidet"],
+  tegels: ["vloertegel", "wandtegel", "accenttegel"],
+};
+const r2 = n => Math.round(n * 100) / 100, getal = v => Number(v) || 0, lijstje = v => Array.isArray(v) ? v : [];
+const keuzeNaam = v => v && typeof v === "object" ? v.name : v;
+
+export function kostprijsVan(S, cat, arts, opslag) {
+  const factor = 1 + Math.max(0, Math.min(50, getal(opslag))) / 100, x = n => n > 0 ? r2(n * factor) : n;
+  const exact = code => { const e = cat.exact?.[String(code || "").trim()]; return e && e.prijs > 0 ? { prijs: r2(e.prijs * 1.21), kost: e.kost > 0 ? r2(e.kost * 1.21) : null } : null; };
+  const prijzen = (c, code, prijs, kost) => { const e = exact(c[code]); return { prijs: x(e ? e.prijs : getal(c[prijs])), kost: x(e?.kost ?? (getal(c[kost]) > 0 ? getal(c[kost]) : null)) }; };
+  const velden = r => r.cellValuesByFieldId || {};
+  const pakken = cat.pak.map(r => ({ id: r.id, c: velden(r) })).filter(r => r.c.fldS6b5ve0WtMXNEs).map(({ id, c }) => ({
+    id, code: c.fld9XRHFtLPfh1m3Z || "", deal: keuzeNaam(c.fldnG4eQgqAsOJagG) || "Badkamer", extras: Number(c.fldDQa6SKW3D2F50k ?? -1),
+    margeSch: typeof c.fldHlGFEo1nqxCtEe === "number" ? c.fldHlGFEo1nqxCtEe : null, ...prijzen(c, "fldetoKVHYvjNznUh", "fldKNIzZpisWllX38", "fld8NnCzMGqktU1jF"),
+  })).sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
+  const upgrades = cat.upg.map(r => ({ id: r.id, c: velden(r) })).filter(r => r.c.fldIsPzOIRrO5sBoC).map(({ id, c }) => ({
+    id, naam: c.fldmupd1lBOG6Qsej || "", deals: lijstje(c.fldRaFahswCddshXf).map(keuzeNaam).filter(Boolean), ...prijzen(c, "fldAAC4Ezm2nJ0l63", "fldUiwjN9eW7eJTTP", "fld8VP4m7rrSVVx7B"),
+  }));
+  const budget = {}, niveau = {};
+  lijstje(cat.ond).forEach(r => { const c = velden(r); if (c.fldtL67vGDL10ohdI && getal(c.fldKR9PpoYcRd75ec) > 0) budget[c.fldtL67vGDL10ohdI] = x(getal(c.fldKR9PpoYcRd75ec)); });
+  lijstje(cat.lev).forEach(r => { const c = velden(r); if (c.flduzpHmvYZp6NYt0) niveau[r.id] = getal(c.fldnqmFcifUQNZti3); });
+  const artikel = id => { const c = arts[id]; if (!c) return null; const incl = n => n > 0 ? r2(n * 1.21 * factor) : null; return { prijs: incl(c.fld2sKAFzfXXjvQZw), kost: incl(c.fldn9o5SSIjqjCQod) }; };
+
+  // Eén deel van de order (deal, pakket, opties, producten); null = kostprijs niet volledig bekend
+  const deel = s => {
+    const m = MODEL[s.deal];
+    if (!m) return null;
+    const actief = g => g === "tegels" ? true : g === "toiletRen" ? m === "toilet" : g === "sunshower" ? m === "badkamer" : (m === "toilet" || m === "vloer") ? false
+      : m === "materiaal" ? true : g === "bad" ? !!s.bad : g === "toilet" ? !!(s.toilet || s.deal === "Toilet renovatie") : true;
+    const extra = lijstje(s.tegelsExtra), ruimtes = lijstje(s.ruimtes).map(r => "tegels@" + r.id), rijen = [];
+    for (const g of Object.keys(SAN)) if (actief(g)) for (const t of SAN[g]) { rijen.push([t, g]); extra.filter(e => (e.groep || "tegels") === g && e.type === t).forEach(e => rijen.push([e.key, g])); }
+    for (const g of ruimtes) extra.filter(e => e.groep === g).forEach(e => rijen.push([e.key, g]));
+    const gekozen = mode => rijen.map(([key, g]) => ({ key: String(key), g, s: s.san?.[key] })).filter(r => r.s?.mode === mode);
+    const groepActief = g => SAN[g] ? actief(g) : ruimtes.includes(g);
+    const eigen = lijstje(s.overig).filter(o => String(o.naam || "").trim() && (o.groep === "opties" ? m !== "materiaal" : groepActief(o.groep) && m !== "materiaal" && o.prijs > 0))
+      .map(o => r2(Math.max(1, getal(o.aantal) || 1) * Math.max(0, getal(o.prijs))));
+    const eigenSom = eigen.reduce((a, v) => a + (v > 0 ? v : 0), 0);
+
+    if (m === "materiaal") {
+      let kost = 0;
+      for (const r of gekozen("weet")) {
+        const a = artikel(r.s.prodId), n = getal(r.s.aantal) || 1;
+        if (a?.prijs > 0) { if (!(a.kost > 0)) return null; kost += n * a.kost; }
+        else if (r.s.prijs > 0) return null;
+      }
+      lijstje(s.overig).filter(o => o.groep !== "opties" && groepActief(o.groep) && o.prijs > 0).forEach(o => { kost += Math.max(1, getal(o.aantal) || 1) * o.prijs; });
+      return kost > 0 ? r2(kost) : null;
+    }
+    const kies = u => (u.deals.length ? u.deals : ["Badkamer renovatie", "Badkamer realisatie"]).includes(s.deal);
+    if (m === "vloer") {
+      const v = s.vloer || {}, pak = pakken.find(p => p.id === v.pak && p.deal === "Tegelvloer");
+      const m2 = getal(v.m2), m2tot = r2(m2 * (1 + (v.visgraat === "ja" ? .2 : v.visgraat === "nee" ? .1 : 0))), prijs = pak ? r2(m2tot * pak.prijs) : 0;
+      const basis = !pak || !prijs ? null : pak.kost ? r2(m2tot * pak.kost) : pak.margeSch != null ? r2(prijs * (1 - pak.margeSch)) : null;
+      if (!basis) return null;
+      let kost = basis;
+      const opNaam = n => upgrades.find(u => u.naam.toLowerCase() === n.toLowerCase());
+      const regel = (u, q) => { kost += u.kost > 0 ? r2(u.kost * q) : r2(q * u.prijs); };
+      const plint = v.plinten && v.plType ? opNaam("Plinten " + v.plType) : null;
+      if (plint && v.plM > 0) regel(plint, r2(v.plM * 1.1));
+      const warm = v.vv && v.ondergrond ? opNaam("Vloerverwarming " + v.ondergrond) : null;
+      if (warm && v.m2 > 0) regel(warm, Math.max(1, Math.round(v.m2 / 10)));
+      return r2(kost + eigenSom);
+    }
+    const n = (s.toilet ? 1 : 0) + (s.bad ? 1 : 0), abc = pakken.filter(p => p.deal === "Badkamer");
+    const pak = m === "toilet" ? pakken.find(p => p.deal === "Toilet renovatie") : abc.find(p => p.extras === n) || abc.find(p => p.code === ["A", "B", "C"][n]);
+    if (!(pak?.kost > 0)) return null;
+    if (m === "toilet" && !(s.budget > 0)) return null;
+    let kost = pak.kost + eigenSom;
+    const weet = gekozen("weet");
+    const zon = m === "badkamer" ? weet.filter(r => r.g === "sunshower").reduce((a, r) => a + (getal(r.s.aantal) || 1), 0) : 0;
+    for (const u of upgrades.filter(kies)) {
+      const q = zon && /montage sunshower/i.test(u.naam) ? zon : getal(s.upg?.[u.id]);
+      if (q > 0 && u.prijs * q > 0) { if (!(u.kost > 0)) return null; kost += r2(u.kost * q); }
+    }
+    // Afroep: een upgrade die intussen uit de catalogus is, telt nog wel mee in de prijs maar heeft geen kostprijs meer
+    const was = S.afroep && s.deelId ? lijstje(S.afroep.basis?.delen).find(d => d.id === s.deelId) : null;
+    if (was && Object.entries(was.upg || {}).some(([id, u]) => s.upg?.[id] > 0 && u.prijs > 0 && !upgrades.some(y => y.id === id))) return null;
+    if (m === "badkamer") for (const r of weet) {
+      const a = artikel(r.s.prodId);
+      if (!(a?.prijs > 0)) return null; // zonder prijs weten we niet of er een meerprijs is
+      const bud = r.key.includes("_") || r.g === "sunshower" ? 0 : budget[r.key.split("_")[0]] || 0, meer = Math.max(0, r2((getal(r.s.aantal) || 1) * a.prijs - bud));
+      if (meer > 0) { if (!(a.kost > 0)) return null; kost += r2(meer * a.kost / a.prijs); }
+    }
+    for (const r of gekozen("later")) {
+      const est = budget[r.key.split("_")[0]], pct = niveau[r.s.lev];
+      if (est && pct != null) kost += Math.round(est * pct);
+    }
+    return kost > 0 ? r2(kost) : null;
+  };
+
+  // Het deel dat open stond zit in de order zelf, de andere delen in secties
+  const delen = [...lijstje(S.secties), { ...S, budget: S.klant?.budget }].map(deel);
+  return delen.some(k => k == null) ? null : r2(delen.reduce((a, k) => a + k, 0));
+}
+
+// { m, kost, tot } van een order zoals hij wordt opgeslagen; null = niet te controleren (geen orderinhoud)
+async function margeServer(f, opslag) {
+  let S;
+  try { S = JSON.parse(f?.[JSON_VELD]).S; } catch { return null; }
+  if (!S || typeof S !== "object") return null;
+  const cat = await catalogus(), ids = [...new Set([S, ...lijstje(S.secties)].flatMap(s => Object.values(s?.san || {}).map(k => k?.prodId)).filter(isRec))].slice(0, 200);
+  const arts = {};
+  for (let i = 0; i < ids.length; i += 50)
+    (await list(T.art, { filterByFormula: "OR(" + ids.slice(i, i + 50).map(id => `RECORD_ID()=${str(id)}`).join(",") + ")", pageSize: 100, "fields[]": ["fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod"] }))
+      .forEach(r => arts[r.id] = r.cellValuesByFieldId);
+  let kost = null;
+  try { kost = kostprijsVan(S, cat, arts, opslag); } catch (e) { console.error(e); }
+  const tot = getal(f[TOT_VELD]);
+  return { kost, tot, m: kost != null && tot > 0 ? (tot - kost) / tot : null };
+}
+const rond = m => Math.round(m * 1000) / 1000;
+
 // Welke beheerder hoort bij deze code? (alle actieve beheerders met een actieve authenticator)
 async function totpBeheerder(code) {
   const recs = await list(T.vk, { filterByFormula: `AND({Actief},{Rol}="Beheerder",{Authenticator actief})`, "fields[]": [VK.naam, VK.totp] });
@@ -247,26 +392,7 @@ const actions = {
     return { ok: true };
   },
 
-  catalog: async () => {
-    const [pak, upg, lev, ond] = await Promise.all([
-      list(T.pak, { pageSize: 50, "fields[]": PAK_FIELDS }),
-      list(T.upg, { pageSize: 100, "fields[]": UPG_FIELDS }),
-      list(T.lev, { pageSize: 20, "fields[]": ["fldPZgN0Qewbc5BQP", "fldnqmFcifUQNZti3", "fldxiPnZZIWgpgG8K", "flduzpHmvYZp6NYt0"] }).catch(() => []),
-      list(T.ond, { pageSize: 100, "fields[]": ["fldtL67vGDL10ohdI", "fldKR9PpoYcRd75ec"] }).catch(() => []),
-    ]);
-    // Prijzen uit Exact (via de sync in Artikelen) voor pakketten en opties met een Exact artikelcode
-    const codes = [...new Set([...pak.map(r => r.cellValuesByFieldId.fldetoKVHYvjNznUh), ...upg.map(r => r.cellValuesByFieldId.fldAAC4Ezm2nJ0l63)]
-      .map(c => String(c || "").trim()).filter(Boolean))].slice(0, 80);
-    const exact = {};
-    if (codes.length) {
-      const arts = await list(T.art, { filterByFormula: "OR(" + codes.map(c => `{Code}=${str(c)}`).join(",") + ")", "fields[]": ["fldrHdHMKvcA6PX4I", "fld2sKAFzfXXjvQZw", "fldn9o5SSIjqjCQod", "fldwGNsfp08cwG49X", "fld66bhS7SRJYI39U"] }).catch(() => []);
-      for (const a of arts) {
-        const v = a.cellValuesByFieldId;
-        if (!v.fld66bhS7SRJYI39U) exact[v.fldrHdHMKvcA6PX4I] = { prijs: v.fld2sKAFzfXXjvQZw ?? null, kost: v.fldn9o5SSIjqjCQod ?? null, per: v.fldwGNsfp08cwG49X || "" };
-      }
-    }
-    return { pak, upg, lev, ond, exact };
-  },
+  catalog: () => catalogus(),
 
   searchKlant: async ({ q, limit }) => {
     const ts = terms(q);
@@ -321,16 +447,28 @@ const actions = {
       }
     }
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
-    // tekenen kan alleen met goedkeuring van een beheerder
-    const m = f[MARGE_VELD], mOk = typeof m === "number", korting = Number(f[KORTING_VELD]) || 0;
-    if (f[O.status] === "Getekend" && (mOk ? m < MIN_MARGE : korting > 0)) {
-      const g = bestaand?.fields || {};
-      const versie = gkVersie(f);
-      const alGoed = g[GK.status] === "Goedgekeurd" && !!versie && g[GK.versie] === versie && typeof g[GK.marge] === "number" && (!mOk || m >= g[GK.marge] - 0.0005);
-      if (!alGoed) {
-        const door = totp ? await totpBeheerder(totp) : null;
-        if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de manager klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van het management nodig.");
-        Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: mOk ? m : 0, [GK.versie]: versie, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK_HIST]: histRegel(g[GK_HIST], "Goedgekeurd met code van " + door, m, "") });
+    // tekenen kan alleen met goedkeuring van een beheerder. De server rekent de marge zelf uit.
+    if (f[O.status] === "Getekend") {
+      const korting = Number(f[KORTING_VELD]) || 0, zei = typeof f[MARGE_VELD] === "number" ? f[MARGE_VELD] : null;
+      const c = await margeServer(f, bestaand ? bestaand.fields?.[ORD_OPSLAG] : f[ORD_OPSLAG]);
+      const m = c?.m ?? null, mOk = m != null;
+      // Wat de browser zelf over de marge zegt, telt alleen nog als waarschuwing (onder 35%)
+      const zeiLaag = zei != null && zei < MIN_MARGE;
+      const nodig = !c || (mOk ? m < MIN_MARGE : korting > 0 || zeiLaag);
+      const opgeslagen = mOk ? rond(m) : zeiLaag ? zei : null;
+      if (opgeslagen != null) f[MARGE_VELD] = opgeslagen; else if (bestaand) f[MARGE_VELD] = null; else delete f[MARGE_VELD];
+      if (mOk) f[EUR_VELD] = Math.round((c.tot - c.kost) / 1.21);
+      else if (opgeslagen == null) { if (bestaand) f[EUR_VELD] = null; else delete f[EUR_VELD]; }
+      if (nodig) {
+        const g = bestaand?.fields || {};
+        const versie = gkVersie(f);
+        const marge = mOk ? m : zeiLaag ? zei : null;
+        const alGoed = g[GK.status] === "Goedgekeurd" && !!versie && g[GK.versie] === versie && typeof g[GK.marge] === "number" && (marge == null || marge >= g[GK.marge] - 0.0005);
+        if (!alGoed) {
+          const door = totp ? await totpBeheerder(totp) : null;
+          if (!door) throw new Fail(403, "goedkeuring", totp ? "De code van de manager klopt niet of is al gebruikt." : "Deze order heeft goedkeuring van het management nodig.", { marge: m });
+          Object.assign(f, { [GK.status]: "Goedgekeurd", [GK.marge]: marge != null ? rond(marge) : 0, [GK.versie]: versie, [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK_HIST]: histRegel(g[GK_HIST], "Goedgekeurd met code van " + door, marge, "") });
+        }
       }
     }
     // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
@@ -425,7 +563,8 @@ const actions = {
     if (r.fields?.[O.status] !== "Concept") throw new Fail(400, "bad_request", "Alleen een concept kan goedkeuring krijgen.");
     reden = String(reden || "").trim().slice(0, 1000);
     if (!reden) throw new Fail(400, "bad_request", "Geef een korte reden.");
-    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Aangevraagd", [GK.reden]: reden, [GK.marge]: null, [GK.versie]: null, [GK.door]: null, [GK.op]: null, [GK.reactie]: null } } });
+    const c = await margeServer(r.fields, r.fields?.[ORD_OPSLAG]);
+    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { ...(c?.m != null ? { [MARGE_VELD]: rond(c.m), [EUR_VELD]: Math.round((c.tot - c.kost) / 1.21) } : {}), [GK.status]: "Aangevraagd", [GK.reden]: reden, [GK.marge]: null, [GK.versie]: null, [GK.door]: null, [GK.op]: null, [GK.reactie]: null } } });
     return { ok: true };
   },
 
@@ -444,9 +583,10 @@ const actions = {
       throw new Fail(400, "bad_request", "Deze code klopt niet of is al gebruikt. Vraag de manager om de nieuwste code.");
     }
     pinFails.delete(key);
-    const marge = typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
-    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { [GK.status]: "Goedgekeurd", [GK.marge]: marge, [GK.versie]: gkVersie(r.fields), [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK.reden]: reden, [GK.reactie]: null, [GK_HIST]: histRegel(r.fields?.[GK_HIST], "Goedgekeurd met code van " + door, r.fields?.[MARGE_VELD], reden) } } });
-    return { ok: true, goedkeuring: { status: "Goedgekeurd", marge, door: "management", versie: gkVersie(r.fields) } };
+    const c = await margeServer(r.fields, r.fields?.[ORD_OPSLAG]), bekend = c?.m != null;
+    const marge = bekend ? rond(c.m) : typeof r.fields?.[MARGE_VELD] === "number" ? r.fields[MARGE_VELD] : 0;
+    await at("PATCH", `${T.ord}/${id}`, { body: { typecast: true, fields: { ...(bekend ? { [MARGE_VELD]: marge, [EUR_VELD]: Math.round((c.tot - c.kost) / 1.21) } : {}), [GK.status]: "Goedgekeurd", [GK.marge]: marge, [GK.versie]: gkVersie(r.fields), [GK.door]: door + " (code)", [GK.op]: new Date().toISOString(), [GK.reden]: reden, [GK.reactie]: null, [GK_HIST]: histRegel(r.fields?.[GK_HIST], "Goedgekeurd met code van " + door, r.fields?.[MARGE_VELD], reden) } } });
+    return { ok: true, goedkeuring: { status: "Goedgekeurd", marge, door: "management", versie: gkVersie(r.fields) }, ...(bekend ? { servermarge: c.m } : {}) };
   },
 
   adminGoedkeuring: async ({ id, besluit, reactie }, u) => {
@@ -666,7 +806,7 @@ export default async (req) => {
   if (!fn) return json(400, { code: "bad_request", message: "Onbekende actie." });
   try { return json(200, await fn(body.payload || {}, u)) }
   catch (e) {
-    if (e instanceof Fail) return json(e.status, { code: e.code, message: e.message });
+    if (e instanceof Fail) return json(e.status, { code: e.code, message: e.message, ...e.extra });
     console.error(e);
     return json(500, { code: "server_error", message: "Er ging iets mis op de server." });
   }

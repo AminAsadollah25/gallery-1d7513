@@ -83,8 +83,8 @@ const ORD_READ = [ANN['info'], WN['id'], WN['naam'], WN['tot'], 'fldQjO0P3e7TyOt
 const REG_WRITE = ['fldIFUxv4vB0WHb63', 'fldjtj1MRoqJDl32e', 'fldfkqPrjBLHn8bve', 'fldmLe18tpTrsBqjU', 'fldZuTFQlv4OGlK4b', 'fldociuEcgRvHyERC', 'fldee4jj5m3NEdXB7', 'fldU7D2ngw3UhFLrt', 'fldVO5mxqJrAjGdyv', 'fld52sdBnQBkbkbov', 'fldDuNjSVTjYSPflP', 'fldUsIrhfylzAbfwJ'];
 
 class Fail extends Exception {
-  public int $status; public string $errCode;
-  function __construct(int $status, string $code, string $message) { parent::__construct($message); $this->status = $status; $this->errCode = $code; }
+  public int $status; public string $errCode; public array $extra;
+  function __construct(int $status, string $code, string $message, array $extra = []) { parent::__construct($message); $this->status = $status; $this->errCode = $code; $this->extra = $extra; }
 }
 function antwoord(int $status, $body): void {
   http_response_code($status);
@@ -244,6 +244,219 @@ function totpOk($secret, $code): bool {
   }
   return false;
 }
+// Catalogus: pakketten, opties, leveranciers, onderdelen en de Exact-prijzen
+function catalogus(): array {
+  $pak = lijst(T['pak'], ['pageSize' => 50, 'fields[]' => PAK_FIELDS]);
+  $upg = lijst(T['upg'], ['pageSize' => 100, 'fields[]' => UPG_FIELDS]);
+  try { $lev = lijst(T['lev'], ['pageSize' => 20, 'fields[]' => ['fldPZgN0Qewbc5BQP', 'fldnqmFcifUQNZti3', 'fldxiPnZZIWgpgG8K', 'flduzpHmvYZp6NYt0']]); } catch (Throwable $e) { $lev = []; }
+  try { $ond = lijst(T['ond'], ['pageSize' => 100, 'fields[]' => ['fldtL67vGDL10ohdI', 'fldKR9PpoYcRd75ec']]); } catch (Throwable $e) { $ond = []; }
+  // Prijzen uit Exact (via de sync in Artikelen) voor pakketten en opties met een Exact artikelcode
+  $codes = [];
+  foreach ($pak as $r) $codes[] = cells($r)['fldetoKVHYvjNznUh'] ?? '';
+  foreach ($upg as $r) $codes[] = cells($r)['fldAAC4Ezm2nJ0l63'] ?? '';
+  $codes = array_slice(array_values(array_unique(array_filter(array_map(fn($c) => trim(jsString($c ?? '')), $codes), fn($c) => $c !== ''))), 0, 80);
+  $exact = [];
+  if ($codes) {
+    try { $arts = lijst(T['art'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($c) => '{Code}=' . str($c), $codes)) . ')', 'fields[]' => ['fldrHdHMKvcA6PX4I', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fld66bhS7SRJYI39U']]); } catch (Throwable $e) { $arts = []; }
+    foreach ($arts as $a) {
+      $v = cells($a);
+      if (empty($v['fld66bhS7SRJYI39U'])) $exact[jsString($v['fldrHdHMKvcA6PX4I'] ?? 'undefined')] = ['prijs' => $v['fld2sKAFzfXXjvQZw'] ?? null, 'kost' => $v['fldn9o5SSIjqjCQod'] ?? null, 'per' => $v['fldwGNsfp08cwG49X'] ?? ''];
+    }
+  }
+  return ['pak' => $pak, 'upg' => $upg, 'lev' => $lev, 'ond' => $ond, 'exact' => obj($exact)];
+}
+
+// ---------- marge op de server ----------
+/* De kostprijzen komen hier uit Airtable, niet uit de browser: een aangepaste browser kan de goedkeuring
+   onder 35% zo niet omzeilen. Zelfde regels als totals() in index.html en kostprijsVan in api.mjs: samen wijzigen.
+   Uitkomst: de kostprijs van de hele order, of null als die niet volledig bekend is. */
+const TOT_VELD = 'fldYdNEpk7qan0wif';
+const EUR_VELD = 'fldljWPPlsWoqx5Ks';
+const MODEL = ['Badkamer renovatie' => 'badkamer', 'Badkamer realisatie' => 'badkamer', 'Toilet renovatie' => 'toilet', 'Tegelvloer' => 'vloer', 'Slabdeal' => 'materiaal', 'Losse afname' => 'materiaal'];
+const SAN = [
+  'meubel' => ['badmeubel', 'wastafel', 'kraan', 'clickwaste', 'spiegel', 'kolomkast'],
+  'douche' => ['inloopdouche', 'douchecabine', 'doucheset', 'douchegoot', 'radiator'],
+  'sunshower' => ['sunshower'], 'bad' => ['bad', 'badkraan'],
+  'toilet' => ['onderblok', 'toiletset', 'fontein', 'fonteinkraan', 'fonteinsifon'],
+  'toiletRen' => ['fontein', 'fonteinkraan', 'clickwaste', 'fonteinsifon', 'spiegel', 'fonteinkast', 'toiletset', 'bidet'],
+  'tegels' => ['vloertegel', 'wandtegel', 'accenttegel'],
+];
+function rnd($n) { return floor($n + 0.5); }
+function r2($n): float { return rnd($n * 100) / 100; }
+function getal($v): float { if (is_bool($v)) return $v ? 1 : 0; if (is_string($v)) $v = is_numeric(trim($v)) ? (float)$v : 0; return is_int($v) || is_float($v) ? (float)$v : 0; }
+function lijstje($v): array { return is_array($v) ? array_values($v) : []; }
+function keuzeNaam($v) { return is_array($v) ? ($v['name'] ?? '') : $v; }
+
+function kostprijsVan(array $S, array $cat, array $arts, $opslag): ?float {
+  $factor = 1 + max(0, min(50, getal($opslag))) / 100;
+  $x = fn($n) => $n !== null && $n > 0 ? r2($n * $factor) : $n;
+  $exactAlle = (array)($cat['exact'] ?? []);
+  $exact = function ($code) use ($exactAlle) {
+    $e = $exactAlle[trim((string)($code ?? ''))] ?? null;
+    return $e && getal($e['prijs'] ?? 0) > 0 ? ['prijs' => r2($e['prijs'] * 1.21), 'kost' => getal($e['kost'] ?? 0) > 0 ? r2($e['kost'] * 1.21) : null] : null;
+  };
+  $prijzen = function ($c, $code, $prijs, $kost) use ($exact, $x) {
+    $e = $exact($c[$code] ?? '');
+    return ['prijs' => $x($e ? $e['prijs'] : getal($c[$prijs] ?? 0)), 'kost' => $x($e['kost'] ?? (getal($c[$kost] ?? 0) > 0 ? getal($c[$kost]) : null))];
+  };
+  $pakken = [];
+  foreach ($cat['pak'] as $r) {
+    $c = cells($r);
+    if (empty($c['fldS6b5ve0WtMXNEs'])) continue;
+    $pakken[] = ['id' => $r['id'], 'code' => (string)($c['fld9XRHFtLPfh1m3Z'] ?? ''), 'deal' => keuzeNaam($c['fldnG4eQgqAsOJagG'] ?? null) ?: 'Badkamer', 'extras' => getal($c['fldDQa6SKW3D2F50k'] ?? -1),
+      'margeSch' => isNum($c['fldHlGFEo1nqxCtEe'] ?? null) ? $c['fldHlGFEo1nqxCtEe'] : null] + $prijzen($c, 'fldetoKVHYvjNznUh', 'fldKNIzZpisWllX38', 'fld8NnCzMGqktU1jF');
+  }
+  usort($pakken, fn($a, $b) => strcmp($a['code'], $b['code']));
+  $upgrades = [];
+  foreach ($cat['upg'] as $r) {
+    $c = cells($r);
+    if (empty($c['fldIsPzOIRrO5sBoC'])) continue;
+    $upgrades[] = ['id' => $r['id'], 'naam' => (string)($c['fldmupd1lBOG6Qsej'] ?? ''), 'deals' => array_values(array_filter(array_map('keuzeNaam', lijstje($c['fldRaFahswCddshXf'] ?? null))))]
+      + $prijzen($c, 'fldAAC4Ezm2nJ0l63', 'fldUiwjN9eW7eJTTP', 'fld8VP4m7rrSVVx7B');
+  }
+  $budget = []; $niveau = [];
+  foreach (lijstje($cat['ond'] ?? null) as $r) { $c = cells($r); if (!empty($c['fldtL67vGDL10ohdI']) && getal($c['fldKR9PpoYcRd75ec'] ?? 0) > 0) $budget[$c['fldtL67vGDL10ohdI']] = $x(getal($c['fldKR9PpoYcRd75ec'])); }
+  foreach (lijstje($cat['lev'] ?? null) as $r) { $c = cells($r); if (!empty($c['flduzpHmvYZp6NYt0'])) $niveau[$r['id']] = getal($c['fldnqmFcifUQNZti3'] ?? 0); }
+  $artikel = function ($id) use ($arts, $factor) {
+    $c = is_string($id) ? ($arts[$id] ?? null) : null;
+    if ($c === null) return null;
+    $incl = fn($n) => getal($n) > 0 ? r2(getal($n) * 1.21 * $factor) : null;
+    return ['prijs' => $incl($c['fld2sKAFzfXXjvQZw'] ?? 0), 'kost' => $incl($c['fldn9o5SSIjqjCQod'] ?? 0)];
+  };
+
+  // Eén deel van de order (deal, pakket, opties, producten); null = kostprijs niet volledig bekend
+  $deel = function (array $s) use ($S, $pakken, $upgrades, $budget, $niveau, $artikel): ?float {
+    $dealNaam = (string)($s['deal'] ?? '');
+    $m = MODEL[$dealNaam] ?? null;
+    if (!$m) return null;
+    $actief = function ($g) use ($m, $s, $dealNaam) {
+      if ($g === 'tegels') return true;
+      if ($g === 'toiletRen') return $m === 'toilet';
+      if ($g === 'sunshower') return $m === 'badkamer';
+      if ($m === 'toilet' || $m === 'vloer') return false;
+      if ($m === 'materiaal') return true;
+      if ($g === 'bad') return !empty($s['bad']);
+      if ($g === 'toilet') return !empty($s['toilet']) || $dealNaam === 'Toilet renovatie';
+      return true;
+    };
+    $extra = lijstje($s['tegelsExtra'] ?? null);
+    $ruimtes = array_map(fn($r) => 'tegels@' . ($r['id'] ?? ''), lijstje($s['ruimtes'] ?? null));
+    $rijen = [];
+    foreach (SAN as $g => $basis) if ($actief($g)) foreach ($basis as $t) {
+      $rijen[] = [$t, $g];
+      foreach ($extra as $e) if ((($e['groep'] ?? '') ?: 'tegels') === $g && ($e['type'] ?? null) === $t) $rijen[] = [(string)($e['key'] ?? ''), $g];
+    }
+    foreach ($ruimtes as $g) foreach ($extra as $e) if (($e['groep'] ?? null) === $g) $rijen[] = [(string)($e['key'] ?? ''), $g];
+    $gekozen = function ($mode) use ($rijen, $s) {
+      $uit = [];
+      foreach ($rijen as [$key, $g]) { $k = $s['san'][$key] ?? null; if (is_array($k) && ($k['mode'] ?? null) === $mode) $uit[] = ['key' => (string)$key, 'g' => $g, 's' => $k]; }
+      return $uit;
+    };
+    $groepActief = fn($g) => is_string($g) && isset(SAN[$g]) ? $actief($g) : in_array($g, $ruimtes, true);
+    $eigenSom = 0;
+    foreach (lijstje($s['overig'] ?? null) as $o) {
+      $g = $o['groep'] ?? null;
+      if (trim((string)($o['naam'] ?? '')) === '' || !($g === 'opties' ? $m !== 'materiaal' : ($groepActief($g) && $m !== 'materiaal' && getal($o['prijs'] ?? 0) > 0))) continue;
+      $v = r2(max(1, getal($o['aantal'] ?? 0) ?: 1) * max(0, getal($o['prijs'] ?? 0)));
+      if ($v > 0) $eigenSom += $v;
+    }
+
+    if ($m === 'materiaal') {
+      $kost = 0;
+      foreach ($gekozen('weet') as $r) {
+        $a = $artikel($r['s']['prodId'] ?? null); $n = getal($r['s']['aantal'] ?? 0) ?: 1;
+        if (($a['prijs'] ?? 0) > 0) { if (!(($a['kost'] ?? 0) > 0)) return null; $kost += $n * $a['kost']; }
+        elseif (getal($r['s']['prijs'] ?? 0) > 0) return null;
+      }
+      foreach (lijstje($s['overig'] ?? null) as $o) if (($o['groep'] ?? null) !== 'opties' && $groepActief($o['groep'] ?? null) && getal($o['prijs'] ?? 0) > 0) $kost += max(1, getal($o['aantal'] ?? 0) ?: 1) * getal($o['prijs']);
+      return $kost > 0 ? r2($kost) : null;
+    }
+    if ($m === 'vloer') {
+      $v = is_array($s['vloer'] ?? null) ? $s['vloer'] : [];
+      $pak = null;
+      foreach ($pakken as $p) if ($p['id'] === ($v['pak'] ?? null) && $p['deal'] === 'Tegelvloer') { $pak = $p; break; }
+      $m2 = getal($v['m2'] ?? 0); $snij = ($v['visgraat'] ?? '') === 'ja' ? .2 : (($v['visgraat'] ?? '') === 'nee' ? .1 : 0);
+      $m2tot = r2($m2 * (1 + $snij)); $prijs = $pak ? r2($m2tot * $pak['prijs']) : 0;
+      $basis = !$pak || !$prijs ? null : ($pak['kost'] ? r2($m2tot * $pak['kost']) : ($pak['margeSch'] !== null ? r2($prijs * (1 - $pak['margeSch'])) : null));
+      if (!$basis) return null;
+      $kost = $basis;
+      $opNaam = function ($n) use ($upgrades) { foreach ($upgrades as $u) if (mb_strtolower($u['naam']) === mb_strtolower($n)) return $u; return null; };
+      $regel = function ($u, $q) use (&$kost) { $kost += $u['kost'] > 0 ? r2($u['kost'] * $q) : r2($q * $u['prijs']); };
+      $plint = !empty($v['plinten']) && !empty($v['plType']) ? $opNaam('Plinten ' . $v['plType']) : null;
+      if ($plint && getal($v['plM'] ?? 0) > 0) $regel($plint, r2(getal($v['plM']) * 1.1));
+      $warm = !empty($v['vv']) && !empty($v['ondergrond']) ? $opNaam('Vloerverwarming ' . $v['ondergrond']) : null;
+      if ($warm && $m2 > 0) $regel($warm, max(1, rnd($m2 / 10)));
+      return r2($kost + $eigenSom);
+    }
+    $n = (!empty($s['toilet']) ? 1 : 0) + (!empty($s['bad']) ? 1 : 0);
+    $pak = null;
+    if ($m === 'toilet') { foreach ($pakken as $p) if ($p['deal'] === 'Toilet renovatie') { $pak = $p; break; } }
+    else {
+      foreach ($pakken as $p) if ($p['deal'] === 'Badkamer' && $p['extras'] == $n) { $pak = $p; break; }
+      if (!$pak) foreach ($pakken as $p) if ($p['deal'] === 'Badkamer' && $p['code'] === ['A', 'B', 'C'][$n]) { $pak = $p; break; }
+    }
+    if (!$pak || !($pak['kost'] > 0)) return null;
+    if ($m === 'toilet' && !(getal($s['budget'] ?? 0) > 0)) return null;
+    $kost = $pak['kost'] + $eigenSom;
+    $weet = $gekozen('weet');
+    $zon = 0;
+    if ($m === 'badkamer') foreach ($weet as $r) if ($r['g'] === 'sunshower') $zon += getal($r['s']['aantal'] ?? 0) ?: 1;
+    foreach ($upgrades as $u) {
+      if (!in_array($dealNaam, $u['deals'] ?: ['Badkamer renovatie', 'Badkamer realisatie'], true)) continue;
+      $q = $zon && preg_match('/montage sunshower/i', $u['naam']) ? $zon : getal($s['upg'][$u['id']] ?? 0);
+      if ($q > 0 && $u['prijs'] * $q > 0) { if (!($u['kost'] > 0)) return null; $kost += r2($u['kost'] * $q); }
+    }
+    // Afroep: een upgrade die intussen uit de catalogus is, telt nog wel mee in de prijs maar heeft geen kostprijs meer
+    if (!empty($S['afroep']) && !empty($s['deelId'])) foreach (lijstje($S['afroep']['basis']['delen'] ?? null) as $d) {
+      if (($d['id'] ?? null) !== $s['deelId']) continue;
+      foreach (is_array($d['upg'] ?? null) ? $d['upg'] : [] as $id => $u)
+        if (getal($s['upg'][$id] ?? 0) > 0 && getal($u['prijs'] ?? 0) > 0 && !in_array((string)$id, array_column($upgrades, 'id'), true)) return null;
+      break;
+    }
+    if ($m === 'badkamer') foreach ($weet as $r) {
+      $a = $artikel($r['s']['prodId'] ?? null);
+      if (!(($a['prijs'] ?? 0) > 0)) return null; // zonder prijs weten we niet of er een meerprijs is
+      $type = explode('_', $r['key'])[0];
+      $bud = str_contains($r['key'], '_') || $r['g'] === 'sunshower' ? 0 : ($budget[$type] ?? 0);
+      $meer = max(0, r2((getal($r['s']['aantal'] ?? 0) ?: 1) * $a['prijs'] - $bud));
+      if ($meer > 0) { if (!(($a['kost'] ?? 0) > 0)) return null; $kost += r2($meer * $a['kost'] / $a['prijs']); }
+    }
+    foreach ($gekozen('later') as $r) {
+      $est = $budget[explode('_', $r['key'])[0]] ?? 0; $lev = $r['s']['lev'] ?? null;
+      if ($est && is_string($lev) && isset($niveau[$lev])) $kost += rnd($est * $niveau[$lev]);
+    }
+    return $kost > 0 ? r2($kost) : null;
+  };
+
+  // Het deel dat open stond zit in de order zelf, de andere delen in secties
+  $delen = lijstje($S['secties'] ?? null);
+  $delen[] = array_merge($S, ['budget' => $S['klant']['budget'] ?? null]);
+  $som = 0;
+  foreach ($delen as $s) { $k = $deel(is_array($s) ? $s : []); if ($k === null) return null; $som += $k; }
+  return r2($som);
+}
+
+// ['m','kost','tot'] van een order zoals hij wordt opgeslagen; null = niet te controleren (geen orderinhoud)
+function margeServer(array $f, $opslag): ?array {
+  $j = json_decode((string)($f[JSON_VELD] ?? ''), true);
+  $S = is_array($j) ? ($j['S'] ?? null) : null;
+  if (!is_array($S)) return null;
+  $cat = catalogus();
+  $ids = [];
+  foreach (array_merge([$S], lijstje($S['secties'] ?? null)) as $s)
+    foreach (is_array($s['san'] ?? null) ? $s['san'] : [] as $k) if (is_array($k) && isRec($k['prodId'] ?? null)) $ids[$k['prodId']] = true;
+  $arts = [];
+  foreach (array_chunk(array_slice(array_keys($ids), 0, 200), 50) as $deel) {
+    $recs = lijst(T['art'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($id) => 'RECORD_ID()=' . str($id), $deel)) . ')', 'pageSize' => 100, 'fields[]' => ['fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod']]);
+    foreach ($recs as $r) $arts[$r['id']] = cells($r);
+  }
+  $kost = null;
+  try { $kost = kostprijsVan($S, $cat, $arts, $opslag); } catch (Throwable $e) { error_log('badkamer marge: ' . $e->getMessage()); }
+  $tot = getal($f[TOT_VELD] ?? 0);
+  return ['kost' => $kost, 'tot' => $tot, 'm' => $kost !== null && $tot > 0 ? ($tot - $kost) / $tot : null];
+}
+function rond($m): float { return rnd($m * 1000) / 1000; }
+
 // Welke beheerder hoort bij deze code? (alle actieve beheerders met een actieve authenticator)
 function totpBeheerder($code): ?string {
   $recs = lijst(T['vk'], ['filterByFormula' => 'AND({Actief},{Rol}="Beheerder",{Authenticator actief})', 'fields[]' => [VK['naam'], VK['totp']]]);
@@ -356,26 +569,7 @@ $ACTIONS = [
     return ['ok' => true];
   },
 
-  'catalog' => function ($p, $u) {
-    $pak = lijst(T['pak'], ['pageSize' => 50, 'fields[]' => PAK_FIELDS]);
-    $upg = lijst(T['upg'], ['pageSize' => 100, 'fields[]' => UPG_FIELDS]);
-    try { $lev = lijst(T['lev'], ['pageSize' => 20, 'fields[]' => ['fldPZgN0Qewbc5BQP', 'fldnqmFcifUQNZti3', 'fldxiPnZZIWgpgG8K', 'flduzpHmvYZp6NYt0']]); } catch (Throwable $e) { $lev = []; }
-    try { $ond = lijst(T['ond'], ['pageSize' => 100, 'fields[]' => ['fldtL67vGDL10ohdI', 'fldKR9PpoYcRd75ec']]); } catch (Throwable $e) { $ond = []; }
-    // Prijzen uit Exact (via de sync in Artikelen) voor pakketten en opties met een Exact artikelcode
-    $codes = [];
-    foreach ($pak as $r) $codes[] = cells($r)['fldetoKVHYvjNznUh'] ?? '';
-    foreach ($upg as $r) $codes[] = cells($r)['fldAAC4Ezm2nJ0l63'] ?? '';
-    $codes = array_slice(array_values(array_unique(array_filter(array_map(fn($c) => trim(jsString($c ?? '')), $codes), fn($c) => $c !== ''))), 0, 80);
-    $exact = [];
-    if ($codes) {
-      try { $arts = lijst(T['art'], ['filterByFormula' => 'OR(' . implode(',', array_map(fn($c) => '{Code}=' . str($c), $codes)) . ')', 'fields[]' => ['fldrHdHMKvcA6PX4I', 'fld2sKAFzfXXjvQZw', 'fldn9o5SSIjqjCQod', 'fldwGNsfp08cwG49X', 'fld66bhS7SRJYI39U']]); } catch (Throwable $e) { $arts = []; }
-      foreach ($arts as $a) {
-        $v = cells($a);
-        if (empty($v['fld66bhS7SRJYI39U'])) $exact[jsString($v['fldrHdHMKvcA6PX4I'] ?? 'undefined')] = ['prijs' => $v['fld2sKAFzfXXjvQZw'] ?? null, 'kost' => $v['fldn9o5SSIjqjCQod'] ?? null, 'per' => $v['fldwGNsfp08cwG49X'] ?? ''];
-      }
-    }
-    return ['pak' => $pak, 'upg' => $upg, 'lev' => $lev, 'ond' => $ond, 'exact' => obj($exact)];
-  },
+  'catalog' => fn($p, $u) => catalogus(),
 
   'searchKlant' => function ($p, $u) {
     $ts = terms($p['q'] ?? '');
@@ -434,19 +628,31 @@ $ACTIONS = [
       }
     }
     // Marge onder 35%, of korting terwijl de marge nog onbekend is (kostprijs ontbreekt):
-    // tekenen kan alleen met goedkeuring van een beheerder
-    $m = $f[MARGE_VELD] ?? null;
-    $mOk = isNum($m);
-    $korting = isNum($f[KORTING_VELD] ?? null) ? (float)$f[KORTING_VELD] : 0;
-    if (($f[O['status']] ?? null) === 'Getekend' && ($mOk ? $m < MIN_MARGE : $korting > 0)) {
-      $g = $bestaand['fields'] ?? [];
-      $versie = gkVersie($f);
-      $alGoed = ($g[GK['status']] ?? null) === 'Goedgekeurd' && $versie !== '' && ($g[GK['versie']] ?? null) === $versie && isNum($g[GK['marge']] ?? null) && (!$mOk || $m >= $g[GK['marge']] - 0.0005);
-      if (!$alGoed) {
-        $totp = $p['totp'] ?? null;
-        $door = $totp ? totpBeheerder($totp) : null;
-        if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de manager klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van het management nodig.');
-        $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $mOk ? $m : 0; $f[GK['versie']] = $versie; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso(); $f[GK_HIST] = histRegel($g[GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $m, '');
+    // tekenen kan alleen met goedkeuring van een beheerder. De server rekent de marge zelf uit.
+    if (($f[O['status']] ?? null) === 'Getekend') {
+      $korting = isNum($f[KORTING_VELD] ?? null) ? (float)$f[KORTING_VELD] : 0;
+      $zei = isNum($f[MARGE_VELD] ?? null) ? $f[MARGE_VELD] : null;
+      $c = margeServer($f, $bestaand ? ($bestaand['fields'][ORD_OPSLAG] ?? 0) : ($f[ORD_OPSLAG] ?? 0));
+      $m = $c['m'] ?? null;
+      $mOk = $m !== null;
+      // Wat de browser zelf over de marge zegt, telt alleen nog als waarschuwing (onder 35%)
+      $zeiLaag = $zei !== null && $zei < MIN_MARGE;
+      $nodig = !$c || ($mOk ? $m < MIN_MARGE : $korting > 0 || $zeiLaag);
+      $opgeslagen = $mOk ? rond($m) : ($zeiLaag ? $zei : null);
+      if ($opgeslagen !== null) $f[MARGE_VELD] = $opgeslagen; elseif ($bestaand) $f[MARGE_VELD] = null; else unset($f[MARGE_VELD]);
+      if ($mOk) $f[EUR_VELD] = (int)rnd(($c['tot'] - $c['kost']) / 1.21);
+      elseif ($opgeslagen === null) { if ($bestaand) $f[EUR_VELD] = null; else unset($f[EUR_VELD]); }
+      if ($nodig) {
+        $g = $bestaand['fields'] ?? [];
+        $versie = gkVersie($f);
+        $marge = $mOk ? $m : ($zeiLaag ? $zei : null);
+        $alGoed = ($g[GK['status']] ?? null) === 'Goedgekeurd' && $versie !== '' && ($g[GK['versie']] ?? null) === $versie && isNum($g[GK['marge']] ?? null) && ($marge === null || $marge >= $g[GK['marge']] - 0.0005);
+        if (!$alGoed) {
+          $totp = $p['totp'] ?? null;
+          $door = $totp ? totpBeheerder($totp) : null;
+          if (!$door) throw new Fail(403, 'goedkeuring', $totp ? 'De code van de manager klopt niet of is al gebruikt.' : 'Deze order heeft goedkeuring van het management nodig.', ['marge' => $m]);
+          $f[GK['status']] = 'Goedgekeurd'; $f[GK['marge']] = $marge !== null ? rond($marge) : 0; $f[GK['versie']] = $versie; $f[GK['door']] = $door . ' (code)'; $f[GK['op']] = nuIso(); $f[GK_HIST] = histRegel($g[GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $marge, '');
+        }
       }
     }
     // Een bestaande klantkoppeling nooit leegmaken: automation 7 koppelt nieuwe klanten na het versturen,
@@ -540,7 +746,9 @@ $ACTIONS = [
     if (($r['fields'][O['status']] ?? null) !== 'Concept') throw new Fail(400, 'bad_request', 'Alleen een concept kan goedkeuring krijgen.');
     $reden = mb_substr(trim(jsString($p['reden'] ?? '')), 0, 1000);
     if ($reden === '') throw new Fail(400, 'bad_request', 'Geef een korte reden.');
-    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Aangevraagd', GK['reden'] => $reden, GK['marge'] => null, GK['versie'] => null, GK['door'] => null, GK['op'] => null, GK['reactie'] => null]]]);
+    $c = margeServer($r['fields'] ?? [], $r['fields'][ORD_OPSLAG] ?? 0);
+    $server = ($c['m'] ?? null) !== null ? [MARGE_VELD => rond($c['m']), EUR_VELD => (int)rnd(($c['tot'] - $c['kost']) / 1.21)] : [];
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => $server + [GK['status'] => 'Aangevraagd', GK['reden'] => $reden, GK['marge'] => null, GK['versie'] => null, GK['door'] => null, GK['op'] => null, GK['reactie'] => null]]]);
     return ['ok' => true];
   },
 
@@ -562,10 +770,13 @@ $ACTIONS = [
       throw new Fail(400, 'bad_request', 'Deze code klopt niet of is al gebruikt. Vraag de manager om de nieuwste code.');
     }
     staat(function ($s) use ($key) { unset($s['pinFails'][$key]); return [$s, null]; });
+    $c = margeServer($r['fields'] ?? [], $r['fields'][ORD_OPSLAG] ?? 0);
+    $bekend = ($c['m'] ?? null) !== null;
     $m = $r['fields'][MARGE_VELD] ?? null;
-    $marge = is_int($m) || is_float($m) ? $m : 0;
-    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => [GK['status'] => 'Goedgekeurd', GK['marge'] => $marge, GK['versie'] => gkVersie($r['fields']), GK['door'] => $door . ' (code)', GK['op'] => nuIso(), GK['reden'] => $reden, GK['reactie'] => null, GK_HIST => histRegel($r['fields'][GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $r['fields'][MARGE_VELD] ?? null, $reden)]]]);
-    return ['ok' => true, 'goedkeuring' => ['status' => 'Goedgekeurd', 'marge' => $marge, 'door' => 'management', 'versie' => gkVersie($r['fields'])]];
+    $marge = $bekend ? rond($c['m']) : (is_int($m) || is_float($m) ? $m : 0);
+    $server = $bekend ? [MARGE_VELD => $marge, EUR_VELD => (int)rnd(($c['tot'] - $c['kost']) / 1.21)] : [];
+    at('PATCH', T['ord'] . '/' . $id, ['body' => ['typecast' => true, 'fields' => $server + [GK['status'] => 'Goedgekeurd', GK['marge'] => $marge, GK['versie'] => gkVersie($r['fields']), GK['door'] => $door . ' (code)', GK['op'] => nuIso(), GK['reden'] => $reden, GK['reactie'] => null, GK_HIST => histRegel($r['fields'][GK_HIST] ?? null, 'Goedgekeurd met code van ' . $door, $r['fields'][MARGE_VELD] ?? null, $reden)]]]);
+    return ['ok' => true, 'goedkeuring' => ['status' => 'Goedgekeurd', 'marge' => $marge, 'door' => 'management', 'versie' => gkVersie($r['fields'])]] + ($bekend ? ['servermarge' => $c['m']] : []);
   },
 
   'adminGoedkeuring' => function ($p, $u) {
@@ -798,7 +1009,7 @@ function verwerk(array $ACTIONS): void {
     $payload = is_array($body['payload'] ?? null) ? $body['payload'] : [];
     antwoord(200, $fn($payload, $u));
   } catch (Fail $e) {
-    antwoord($e->status, ['code' => $e->errCode, 'message' => $e->getMessage()]);
+    antwoord($e->status, ['code' => $e->errCode, 'message' => $e->getMessage()] + $e->extra);
   } catch (Throwable $e) {
     error_log('badkamer api: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
     antwoord(500, ['code' => 'server_error', 'message' => 'Er ging iets mis op de server.']);
