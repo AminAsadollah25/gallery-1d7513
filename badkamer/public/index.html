@@ -820,11 +820,11 @@ const telDigits=v=>String(v||"").replace(/\D/g,"");
 function blank(){return {page:"start",verkoper:store.get(SELLER)||"",orderdatum:today(),plaats:store.get(PLACE)||"",
   klant:{relatieId:null,relatieCode:"",naam:"",adres:"",postcode:"",plaats:"",tel1:"",tel2:"",email:"",idnr:"",straat:"",huisnr:"",aflPostcode:"",aflHuisnr:"",aflStraat:"",aflPlaats:"",gemeente:"",provincie:"",afleverIdem:true,aflever:"",woningtype:"",verdieping:"",lift:"",parkeren:"",parkeerkosten:"",medium:"",budget:null},
   deal:"",toilet:false,bad:false,upg:{},san:{},plan:{uitvoer:"",meetdatum:"",afroep:"",afspraken:"",intern:""},
-  extra:"",deelId:"",afroep:null,plafond:"",plafondAuto:false,opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null,schema:3},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
+  extra:"",deelId:"",afroep:null,plafond:"",plafondAuto:false,dup:false,opslag:null,overig:[],secties:[],actief:0,akkoordTot:null,goedk:null,tegelsExtra:[],ruimtes:[],ruimteHoofd:"",vloer:{pak:"",m2:null,visgraat:"",plinten:false,plM:null,plType:"",vv:false,ondergrond:""},pay:{korting:null,pct:30,custom:null,alBetaald:null,schema:3},akkoord:false,sig:"",sigMode:"draw",sigText:"",sigFont:0,seen:{},editId:null,editNr:null,editLineIds:[]}}
 const hotD=window.claude?.hot?.data||{};
 let S=Object.assign(blank(),hotD.S||store.get(DRAFT)||{});
 if(S.sig&&!S.pay.schema)S.pay={...S.pay,schema:1};
-let resumePage=null;
+let resumePage=null,terug=null; // terug: de afgeronde order waar "Zelfde klant, nieuwe order" vandaan kwam
 if(!hotD.S&&!["start","orders"].includes(S.page)){resumePage=S.page;S.page="start"}
 let UI={km:!!hotD.km,ordersAll:false,ordersFilter:"Alle"};
 let data={pak:FALLBACK_PAK,upg:FALLBACK_UPG,prod:[],lev:[],ond:{},exact:{},live:false};
@@ -1732,7 +1732,7 @@ function pKlant(){
   if(k.relatieId)top=`<div class="picked"><span class="av">${ic("link")}</span><b>Gekoppeld aan bestaande klant</b><span>${k.relatieCode?"Klantnummer #"+esc(k.relatieCode)+" · ":""}gegevens hieronder zijn ingevuld uit Exact</span><button class="btn sm" data-act="unlink">Ontkoppelen</button></div>`;
   else if(data.live)top=`<div class="block"><div class="srch">${ic("search")}<input class="in" type="search" id="q" placeholder="Zoek op naam, e-mail, telefoon of postcode" value="${esc(search.q)}" autocomplete="off" aria-label="Klant zoeken"></div><div class="results" id="results"></div></div>`;
   else top=conn.state==="connecting"?`<div class="skeleton"></div>`:`<div class="note"><span>Zoeken in bestaande klanten werkt zodra Airtable verbonden is. Vul de gegevens hieronder in.</span></div>`;
-  return `${top}<div class="block"><span class="block-t">${k.relatieId?"Gegevens klant":"Gegevens nieuwe klant"}</span><div class="form">
+  return `${S.dup&&!S.editId?`<div class="note"><span>Nieuwe order voor dezelfde klant.</span><button class="btn sm" data-act="dupannuleer">Annuleren</button></div>`:""}${top}<div class="block"><span class="block-t">${k.relatieId?"Gegevens klant":"Gegevens nieuwe klant"}</span><div class="form">
   ${inp("klant.naam","Naam",{req:1,full:1,ac:"name",ph:"Bijv. Fam. Devilee"})}
   ${inp("klant.tel1","Telefoonnummer",{req:1,type:"tel",ac:"tel",ph:"06 12345678",fmt:"tel"})}${inp("klant.tel2","Tweede telefoonnummer",{opt:1,type:"tel",fmt:"tel"})}
   ${inp("klant.email","E-mailadres",{req:1,type:"email",ac:"email",ph:"naam@voorbeeld.nl"})}${inp("klant.idnr","Nummer identiteitsbewijs",{req:1})}</div></div><div id="dupe"></div>`}
@@ -2493,8 +2493,16 @@ document.addEventListener("click",e=>{
     case "bijlretry":if(result)bijlUpload(result);break;
     case "dupklant":{if(!result||isCtrl())break;const r=result;b.disabled=true;(async()=>{let rel=r.doc.klant.relatieId||null;
       try{if(!rel){const st=await api("orderStatus",{id:r.id});rel=st.relatie||null}}catch{}
-      const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;Object.assign(S.klant,{...r.doc.klant,relatieId:rel,budget:null});
+      const v=mijnNaam(),pl=S.plaats,oud=S;S=blank();S.verkoper=v;S.plaats=pl;Object.assign(S.klant,{...r.doc.klant,relatieId:rel,budget:null});
+      S.dup=true;terug={S:oud,result:r};
       result=null;submitErr=null;pdfMsg=null;save();go("klant")})();break}
+    // Per ongeluk "Zelfde klant, nieuwe order": de nieuwe order weggooien en terug naar de afgeronde order
+    case "dupannuleer":{if(!S.dup||S.editId)break;
+      if((S.deal||Object.keys(S.upg).length)&&!confirm("De nieuwe order weggooien?"+(S.conceptId?" Het al opgeslagen concept blijft in Mijn orders staan.":"")))break;
+      bijlWis();clearTimeout(autoTimer);submitErr=null;pdfMsg=null;closeBon();
+      if(terug){S=terug.S;result=terug.result;terug=null;save();render()}
+      else{const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;S.page="orders";result=null;save();loadOrders();render()}
+      window.scrollTo({top:0});break}
     case "new":{if(isCtrl())break;bijlWis();const v=mijnNaam(),pl=S.plaats;S=blank();S.verkoper=v;S.plaats=pl;result=null;submitErr=null;pdfMsg=null;save();go("klant");break}
     case "retrylines":(async()=>{b.disabled=true;await saveLines();render();naarExact()})();break;
     case "exactretry":if(result){result.exact={state:"wacht",tries:0,upd:!!result.wijzig};render();pollExact()}break;
