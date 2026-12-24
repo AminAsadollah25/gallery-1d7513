@@ -54,7 +54,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .icb svg.i{width:19px;height:19px}
 .conn{width:8px;height:8px;border-radius:50%;background:var(--label3);flex:none}
 .conn[data-s="connected"]{background:#30D158}.conn[data-s="error"],.conn[data-s="offline"]{background:#FF9F0A}
-.mprog{display:none}
+.mprog{display:none}.mprog[hidden]{display:none!important}
 
 /* ---------- pagina ---------- */
 .wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:72px;align-items:start;padding:40px max(22px,env(safe-area-inset-right,0px)) 150px max(22px,env(safe-area-inset-left,0px))}
@@ -278,6 +278,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 /* ---------- prijs, controle ---------- */
 .note{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:14px;background:var(--orange-soft);font-size:15px}
 .note b{color:var(--orange);font-weight:600}
+.note.prijs-later span{display:block;flex:1 1 0;min-width:0}.note.prijs-later span svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
 .note.err{background:var(--red-soft)}.note.err b{color:var(--red)}
 .note .btn{margin-left:auto}
 .lines{display:grid;border:1px solid var(--sep);border-radius:18px;overflow:hidden}
@@ -488,6 +489,13 @@ output.bump{animation:bump .32s var(--spring)}
   .nav-in{justify-content:space-between}
   .mprog{display:block;position:sticky;top:calc(var(--nav) + env(safe-area-inset-top,0px));z-index:39;background:rgb(255 255 255 / .8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
   .mprog-in{max-width:680px;margin:0 auto;padding:8px max(22px,env(safe-area-inset-right,0px)) 10px max(22px,env(safe-area-inset-left,0px));display:grid;gap:6px}
+  .mprog .jt{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:0;background:none;padding:2px 0;font:inherit;text-align:left;cursor:pointer;min-height:28px}
+  .mprog .jt-m{font-size:13px;color:var(--accent);display:inline-flex;align-items:center;gap:2px}.mprog .jt-m svg{width:14px;height:14px;transform:rotate(90deg);transition:transform .2s}.mprog .jt[aria-expanded="true"] .jt-m svg{transform:rotate(-90deg)}
+  .mprog .jl{display:grid;gap:2px;padding:6px 0 2px;max-height:min(70vh,520px);overflow:auto}
+  .mprog .jr{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:15px;color:var(--label);text-align:left;cursor:pointer}
+  .mprog .jr[aria-current]{background:var(--accent-soft,#eef3fb);font-weight:600}
+  .mprog .jr small{margin-left:auto;color:var(--orange);font-size:12px}
+  .mprog .jn{width:24px;height:24px;border-radius:50%;background:var(--bg3);display:grid;place-items:center;font-size:12px;color:var(--label2);flex:none}.mprog .jn.ok{background:var(--accent);color:#fff}.mprog .jn svg{width:13px;height:13px}
   .mprog .t{font-size:13px;color:var(--label2)}.mprog .t b{color:var(--label);font-weight:600}
   .mprog .track{height:3px;border-radius:2px;background:var(--bg3);overflow:hidden}
   .mprog .track i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .4s cubic-bezier(.25,.1,.25,1)}
@@ -506,7 +514,7 @@ output.bump{animation:bump .32s var(--spring)}
   .pk .d{grid-column:2}
   .pk .price{grid-column:3;grid-row:1/3;margin:0}
   .bar .next{flex:none;padding:0 22px}
-  .bar .back{display:none}
+  .bar .back{padding:0 12px;flex:none}.bar .back span{display:none}
   .si-detail{grid-template-columns:minmax(0,1fr) auto;padding-left:0}
   .si-detail .x{grid-column:1/-1}
   .sr{grid-template-columns:minmax(0,1fr) auto}
@@ -684,7 +692,7 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .calc{display:flex;align-items:center;gap:8px}.calc .fl{flex:1;min-width:0}.calc .x{flex:none;color:var(--label3);font-size:17px}.calc .btn{flex:none;height:56px;border-radius:12px;padding:0 14px;font-size:15px}.calc{gap:6px}
 @media (max-width:560px){.calc{flex-wrap:wrap}.calc .fl{flex:1 1 calc(50% - 20px)}.calc .btn{flex:1 1 100%}}
 .hint.warn{color:var(--orange)}.li.off{opacity:.55}.opt.vl .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
-.tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tplus{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.tplus .rest{margin-left:auto}
 .rm-kop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}.rm-kop .lb{margin:0}.rm-kop .rm-naam{flex:1 1 200px;max-width:340px;font-size:19px;font-weight:600}
 .rm-plus{align-items:center;margin-top:18px}.rm-plus .hint{margin:0}.ov-som{font-size:14px;color:var(--label2)}.si.ov .noot{padding-left:18px}.si-del{border:0;background:none;color:var(--label3);width:26px;height:26px;display:inline-grid;place-items:center;margin-left:4px;border-radius:50%}.si-del:hover{background:var(--bg3);color:var(--red)}.si-del svg.i{width:14px;height:14px}
 .unit{font-size:13px;color:var(--label2);margin-left:6px}.m2c{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin-top:8px}.m2f{display:grid;gap:4px}.m2f .lb{font-size:12px;color:var(--label2)}.in.m2in{width:120px;height:40px}.m2-res{font-size:13px;color:var(--label2);padding-bottom:10px}.m2-kort{color:var(--red);font-weight:600}.si-prijs{display:block;font-size:13px;color:var(--label2);margin-top:6px}.si-prijs.geen{color:var(--orange)}
@@ -1084,6 +1092,7 @@ const ALL_PAGES=[
   {id:"betaling",phase:5,title:"Prijs en aanbetaling",t2:"Alles op een rij.",view:pBetaling},
   {id:"controle",phase:5,title:"Controleren en tekenen",t2:"De laatste stap.",view:pControle}
 ];
+const STAPNAAM={klant:"Klant",adres:"Adres en situatie",deal:"Deal",pakket:"Pakket",opties:"Upgrades en extra's",sanitair:"Sanitair",tegels:"Tegels",planning:"Planning",betaling:"Prijs en aanbetaling",controle:"Controleren en tekenen"};
 const pages=()=>ALL_PAGES.filter(p=>!dealCfg().skip.includes(p.id));
 const visible=()=>pages();
 const curIdx=()=>pages().findIndex(p=>p.id===S.page);
@@ -1720,12 +1729,12 @@ function pStart(){
   return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${mijnNaam()?"Hoi "+esc(mijnNaam().split(" ")[0])+".":"Welkom."} <span>${isCtrl()?"Klaar voor de eindcontrole?":"Klaar voor een nieuwe badkamer?"}</span></h1>
     <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard, met klant en deal ingevuld ook online als concept.</p></div>
     ${draft?`<div class="resume"><b>${S.afroep?"Afroep bezig":"Order in bewerking"}${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
+    <div class="done-acts">${isCtrl()?`<p class="hint" style="flex-basis:100%;margin:0 0 4px">Als controleur open je een bestaande order en controleer en wijzig je alles met de klant. Verandert de prijs, dan geeft de klant opnieuw akkoord en tekent opnieuw. Nieuwe orders maak je niet.</p>`:`<button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button>`}<button class="btn${isCtrl()?" primary":""}" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} ${isCtrl()?"Alle orders":"Mijn orders"}</button></div>
     <div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>
     <div class="me"><span class="av">${esc(initials(mijnNaam()))}</span><div><b>${esc(mijnNaam()||"…")}</b><span>${rolNaam(ME?.rol)} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
     <div class="form">${inp("orderdatum","Orderdatum",{type:"date"})}</div>
     <button class="adm-card" data-act="afroep"><span class="ico">${ic("cal")}</span><span><b>Afroep</b><small>Tweede afspraak: een getekende order nalopen en definitief maken</small></span>${ic("right")}</button>
-    ${isAdmin()?`<button class="adm-card" data-act="beheer"><span class="ico">${ic("list")}</span><span><b>Beheer</b><small>Verkopers, codes, alle orders en het dashboard</small></span>${ic("right")}</button>`:""}
-    <div class="done-acts">${isCtrl()?`<p class="hint" style="flex-basis:100%;margin:0 0 4px">Als controleur open je een bestaande order en controleer en wijzig je alles met de klant. Verandert de prijs, dan geeft de klant opnieuw akkoord en tekent opnieuw. Nieuwe orders maak je niet.</p>`:`<button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button>`}<button class="btn${isCtrl()?" primary":""}" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} ${isCtrl()?"Alle orders":"Mijn orders"}</button></div></div>`;
+    ${isAdmin()?`<button class="adm-card" data-act="beheer"><span class="ico">${ic("list")}</span><span><b>Beheer</b><small>Verkopers, codes, alle orders en het dashboard</small></span>${ic("right")}</button>`:""}</div>`;
 }
 function pKlant(){
   const k=S.klant;
@@ -1941,15 +1950,15 @@ function pSan(keys){
   const hidden=keys.includes("bad")&&dealCfg().model==="badkamer"?[!S.bad&&"bad",!(S.toilet||S.deal==="Toilet renovatie")&&"toilet"].filter(Boolean):[];
   return `<div class="count"><span><b>${st.done}</b> van ${st.n} ingevuld</span>${st.later.length?`<span><b>${st.later.length}</b> kiest later</span>`:""}</div>`+
     groups.map(([gk,g])=>`<div class="block">${g.ruimte?ruimteKop(g.ruimte):gk==="tegels"&&metRuimtes?ruimteKop(null):groups.length>1?`<span class="block-t">${g.title}</span>`:""}<div class="list">${g.items.map(it=>item(it,g.type)).join("")}${ovVan(gk).map(o=>ovRow(o,misBy("ov-"+o.id))).join("")}</div>
-      ${addBar(gk,g.base)}</div>`).join("")+(keys.includes("tegels")?`<div class="tplus rm-plus"><button type="button" class="btn sm" data-rmplus="1">${ic("plus")} Ruimte toevoegen</button><span class="hint">Bijv. toilet, gang of keuken: elke ruimte krijgt eigen tegels.</span></div>`:"")+
+      ${addBar(gk,g.base,gk==="sunshower"?0:g.items.filter(([k])=>!S.san[k]?.mode).length)}</div>`).join("")+(keys.includes("tegels")?`<div class="tplus rm-plus"><button type="button" class="btn sm" data-rmplus="1">${ic("plus")} Ruimte toevoegen</button><span class="hint">Bijv. toilet, gang of keuken: elke ruimte krijgt eigen tegels.</span></div>`:"")+
     (hidden.length?`<p class="hint">${hidden.map(h=>h==="bad"?"Bad":"Toilet").join(" en ")} staat uit bij het pakket, daarom staan die onderdelen hier niet.</p>`:"");
 }
 function ruimteKop(rm){const i=rm?(S.ruimtes||[]).indexOf(rm):-1;
   return `<div class="rm-kop"><label class="lb" for="rm-${rm?rm.id:"hoofd"}">Ruimte</label><input class="in rm-naam" id="rm-${rm?rm.id:"hoofd"}" type="text" data-bind="${rm?`ruimtes.${i}.naam`:"ruimteHoofd"}" value="${esc(rm?rm.naam||"":S.ruimteHoofd||"")}" placeholder="${rm?"Naam, bijv. Toilet":esc(hoofdRuimte())}" autocomplete="off">${rm?`<button type="button" class="btn sm ghost" data-rmmin="${rm.id}">${ic("x")} Ruimte weg</button>`:""}</div>`}
 // Knop "Onderdeel toevoegen": nog een van een bestaand onderdeel, of Overig (staat niet in de lijst)
-function addBar(gk,base){const open=UI.addOpen===gk;
+function addBar(gk,base,rest=0){const open=UI.addOpen===gk,terug=UI.restUndo?.gk===gk;
   return `<div class="tplus">${open?`${(base||[]).map(([k,l])=>`<button type="button" class="btn sm" data-sanplus="${k}" data-groep="${gk}">${ic("plus")} ${esc(l)}</button>`).join("")}<button type="button" class="btn sm" data-ovplus="${gk}">${ic("plus")} Overig</button><button type="button" class="btn sm ghost" data-addopen="${gk}">Sluiten</button>`
-    :`<button type="button" class="btn sm" data-addopen="${gk}">${ic("plus")} Onderdeel toevoegen</button>`}</div>`}
+    :`<button type="button" class="btn sm" data-addopen="${gk}">${ic("plus")} Onderdeel toevoegen</button>${terug?`<button type="button" class="btn sm ghost rest" data-restterug="1">Ongedaan maken</button>`:rest>1?`<button type="button" class="btn sm ghost rest" data-restnvt="${gk}">Rest niet nodig (${rest})</button>`:""}`}</div>`}
 function ovRow(o,fout=[]){const q=Math.max(1,o.aantal||1),pr=Number(o.prijs)||0,mat=dealCfg().model==="materiaal";
   return `<div class="si ov${fout.length?" bad":""}" data-m="weet"><div class="si-top"><span class="nm"><span class="dot"></span>Overig<button type="button" class="si-del" data-ovmin="${o.id}" aria-label="Verwijder overig">${ic("x")}</button></span>${pr>0?`<span class="ov-som num">${q>1?q+" × "+eurC(pr)+" = ":""}${eur(q*pr)}</span>`:`<span class="ov-som">${mat?"prijs nodig":"inbegrepen"}</span>`}</div>
     <div class="si-detail"><input class="in" type="text" data-bind="overig.${o.i}.naam" data-ov="1" value="${esc(o.naam||"")}" placeholder="Omschrijving: wat is het?" aria-label="Omschrijving overig" autocomplete="off">
@@ -2062,16 +2071,17 @@ function wnChip(o){if(!wnActief(o.wn))return "";
   const t=ME?.id&&o.wn.id===ME.id?"Overgenomen van "+(o.verkoper||"collega"):ME?.id&&o.vid===ME.id?"Tijdelijk bij "+o.wn.naam:"Waargenomen door "+o.wn.naam;
   return `<span class="later-chip">${esc(t+wnTm(o.wn))}</span>`}
 function pOrders(){
-  const f=UI.ordersFilter,items=orders.items.filter(o=>f==="Alle"||(f==="Kiest later"?o.later&&o.status!=="Geannuleerd":f==="Afroep"?o.status==="Getekend"&&!!parseOrder(o)||o.status==="Concept"&&!!parseOrder(o)?.S.afroep:o.status===f));
+  const f=UI.ordersFilter,q=String(UI.oq||"").trim().toLowerCase(),items=orders.items.filter(o=>!q||[o.naam,o.nr,o.plaats,o.verkoper].join(" ").toLowerCase().includes(q)).filter(o=>f==="Alle"||(f==="Kiest later"?o.later&&o.status!=="Geannuleerd":f==="Afroep"?o.status==="Getekend"&&!!parseOrder(o)||o.status==="Concept"&&!!parseOrder(o)?.S.afroep:o.status===f));
   let body;
   if(orders.state==="offline")body=`<div class="empty"><b>Niet verbonden met Airtable</b><span class="hint">Mijn orders werkt zodra Airtable verbonden is.</span></div>`;
   else if(orders.state==="loading"&&!orders.items.length)body=`<div class="skeleton"></div><div class="skeleton"></div>`;
   else if(orders.state==="error")body=`<div class="note err"><span>${esc(orders.err)}</span><button class="btn sm" data-act="orders">Opnieuw</button></div>`;
-  else if(!items.length)body=`<div class="empty"><b>${orders.items.length?"Geen orders in dit filter":"Nog geen orders"}</b><span class="hint">${orders.items.length?"Kies een ander filter.":"Orders die je opslaat verschijnen hier."}</span>${isCtrl()?"":`<button class="btn primary sm" data-act="start">Order starten</button>`}</div>`;
+  else if(!items.length)body=`<div class="empty"><b>${q?"Niets gevonden":orders.items.length?"Geen orders in dit filter":"Nog geen orders"}</b><span class="hint">${q?"Controleer de naam of het nummer, of kies een ander filter.":orders.items.length?"Kies een ander filter.":"Orders die je opslaat verschijnen hier."}</span>${isCtrl()||q?"":`<button class="btn primary sm" data-act="start">Order starten</button>`}</div>`;
   else body=`<div class="olist">${items.map(o=>{const j=!!parseOrder(o);return `<div class="oc"><span class="onr">${o.nr?esc(o.nr):o.status==="Getekend"?`<span class="ex ${o.exact==="Fout"?"err":""}" title="${esc(o.exactMelding)}">${o.exact==="Fout"?"Exact: fout":"Wacht op Exact"}</span>`:"—"}</span><b>${esc(o.naam||"Zonder naam")}</b>
     <span class="meta"><span class="stp ${esc(o.status)}">${esc(o.status||"—")}</span>${parseOrder(o)?.S.afroep?`<span class="gkchip">${parseOrder(o).S.afroep.klaar?"Afroep klaar":"Afroep bezig"}</span>`:""}${o.status==="Concept"&&o.goedk?.status?`<span class="gkchip ${o.goedk.status}">${o.goedk.status==="Aangevraagd"?"Wacht op goedkeuring":o.goedk.status}</span>`:""}<span class="num">${eur(o.totaal)}</span>${o.datum?`<span>${nlDate(o.datum)}</span>`:""}${(UI.ordersAll||isCtrl())&&o.verkoper?`<span>${esc(o.verkoper)}</span>`:""}${o.later?`<span class="later-chip">Kiest later: ${esc(o.later)}</span>`:""}${wnChip(o)}${o.status==="Geannuleerd"&&o.ann?`<span>${esc(o.ann)}</span>`:""}</span>
     <span class="acts">${o.status==="Geannuleerd"?"":j?(o.status==="Concept"?`<button class="btn sm dark" data-open="${o.id}">Verder</button>`:"")+(o.status==="Getekend"&&!o.nr?"":`<button class="btn sm" data-opdf="${o.id}">PDF</button>`)+(o.status==="Getekend"&&o.nr?`<button class="btn sm ${f==="Afroep"?"dark":""}" data-afroep="${o.id}">Afroep</button>`:"")+(o.status==="Getekend"&&o.nr&&!o.heeftPdf?`<button class="btn sm dark" data-osend="${o.id}">PDF bij order + mail</button>`:""):`<span class="hint">Niet via formulier</span>`}</span></div>`}).join("")}</div>`;
   return `<div class="page"><div class="ph-head"><div class="eyebrow">Overzicht</div><h1>${f==="Afroep"?"Afroep. <span>Kies de order.</span>":(isCtrl()?"Alle orders":"Mijn orders")+". <span>Nieuwste eerst.</span>"}</h1><p class="lead">${UI.ordersAll||isCtrl()?"Alle badkamerorders":"Orders van "+esc(S.verkoper||"jou")}, nieuwste eerst.</p></div>
+  ${orders.items.length?`<input class="in" type="search" id="oq" value="${esc(UI.oq||"")}" placeholder="Zoek op naam, ordernummer of plaats" aria-label="Zoek in orders" autocomplete="off">`:""}
   <div class="ofilter">${["Alle","Concept","Getekend","Geannuleerd","Kiest later","Afroep"].map(x=>`<button class="chip" data-ofilter="${x}" aria-pressed="${f===x}">${x}</button>`).join("")}${isAdmin()?`<button class="chip" data-act="oall" aria-pressed="${UI.ordersAll}" style="margin-left:auto">Alle verkopers</button>`:""}</div>
   ${pdfMsg?`<span class="hint">${esc(pdfMsg)}</span>`:""}${body}
   <div><button class="btn ghost" data-act="home">${ic("left")} Terug</button></div></div>`;
@@ -2209,7 +2219,7 @@ function renderNav(){
       ${isAdmin()&&!flow?`<button class="icb" data-act="beheer" title="Beheer" aria-label="Beheer" aria-pressed="${S.page==="beheer"}">${ic("user")}</button>`:""}
       ${flow||S.page!=="start"?`<button class="icb" data-act="home" title="Startscherm" aria-label="Startscherm">${ic("home")}</button>`:""}</div></div>`);
   const mp=$("#mprog");mp.hidden=!flow;
-  if(flow){const cur=curPage(),i=curIdx();patch(mp,`<div class="mprog-in"><span class="t"><b>${faseNaam(cur.phase)}</b> · stap ${i+1} van ${pages().length}</span><span class="track"><i style="width:${Math.round((i+1)/pages().length*100)}%"></i></span></div>`)}
+  if(flow){const cur=curPage(),i=curIdx();patch(mp,`<div class="mprog-in"><button type="button" class="jt" data-act="jump" aria-expanded="${!!UI.jump}"><span class="t"><b>${faseNaam(cur.phase)}</b> · stap ${i+1} van ${pages().length}</span><span class="jt-m">Alle stappen ${ic("chev")}</span></button><span class="track"><i style="width:${Math.round((i+1)/pages().length*100)}%"></i></span>${UI.jump?`<div class="jl">${pages().map((p,n)=>{const ok=pageDone(p),open=!ok&&S.seen[p.id]&&p.id!==cur.id&&pageMissing(p).length;return `<button type="button" class="jr" data-page="${p.id}" ${p.id===cur.id?'aria-current="step"':""}><span class="jn ${ok?"ok":""}">${ok?ic("check"):n+1}</span><span>${STAPNAAM[p.id]||p.title}</span>${open?`<small>nog invullen</small>`:""}</button>`}).join("")}</div>`:""}</div>`)}
 }
 function renderVis(){
   let body;
@@ -2234,7 +2244,7 @@ function renderFoot(){
     :last&&mG.length?`<span class="w">Nog nodig: ${esc(mG.map(m=>m[1]).join(", "))}</span>`
     :`<span><span class="only-d">incl. btw</span><button class="link only-m" data-act="openbon">Overzicht</button></span>`;
   const auto=`<span id="autos">${autoTekst()}</span>`;
-  patch($("#footIn"),`<div class="tot"><b class="num tot-v" data-count="${t.tot}">${eur(t.tot)}</b>${margeBtn(t)}${sub.replace(/<\/span>$/,auto+"</span>")}</div><button class="btn ghost back" data-act="prev">Terug</button>${next}`);
+  patch($("#footIn"),`<div class="tot"><b class="num tot-v" data-count="${t.tot}">${eur(t.tot)}</b>${margeBtn(t)}${sub.replace(/<\/span>$/,auto+"</span>")}</div><button class="btn ghost back" data-act="prev" aria-label="Terug">${ic("left")}<span>Terug</span></button>${next}`);
 }
 function renderView(){
   let h;
@@ -2283,7 +2293,7 @@ if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levk
 function go(id){
   const from=curIdx(),toI=pages().findIndex(p=>p.id===id);
   navDir=(toI<0||from<0)?(id==="start"?"back":"fwd"):(toI<from?"back":"fwd");
-  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;pdfMsg=null;closeBon();save();planAuto(800);
+  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;UI.jump=false;UI.restUndo=null;pdfMsg=null;closeBon();save();planAuto(800);
   document.documentElement.dataset.dir=navDir;
   if(document.startViewTransition&&!reduceMotion()){vtRunning=true;const vt=document.startViewTransition(()=>{render();window.scrollTo({top:0})});vt.finished.finally(()=>{vtRunning=false})}
   else{render();window.scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}
@@ -2337,6 +2347,7 @@ const VERD_WOORD={begane:0,parterre:0,eerste:1,tweede:2,derde:3,vierde:4,vijfde:
 function verdiepingNr(v){v=String(v||"").toLowerCase();const d=v.match(/\d+/);if(d)return +d[0];const w=Object.keys(VERD_WOORD).find(x=>v.includes(x));return w?VERD_WOORD[w]:null}
 const liftWarn=()=>S.klant.woningtype==="Appartement"&&S.klant.lift==="Nee"&&(verdiepingNr(S.klant.verdieping)??0)>=3;
 document.addEventListener("input",e=>{if(e.target.dataset?.bind==="klant.verdieping")setTimeout(()=>{const w=$("#lift-warn");if(w)w.style.display=liftWarn()?"":"none"})});
+document.addEventListener("input",e=>{if(e.target.id==="oq"){UI.oq=e.target.value;render()}});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
   if(el.id==="gk-code"){UI.totp=el.value.replace(/\D/g,"").slice(0,6);if(el.value!==UI.totp)el.value=UI.totp;const bx=el.nextElementSibling;if(bx)bx.innerHTML=otpVakjes(UI.totp);el.parentElement.classList.remove("fout");if(UI.totp.length===6&&!UI.gkBusy)gkMetCode();return}
@@ -2372,6 +2383,7 @@ document.addEventListener("change",e=>{if(e.target.dataset.check){S[e.target.dat
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="gk-code"){e.preventDefault();gkMetCode();return}
   if(e.key==="Escape"){closeBon();return}
   if(e.key==="Enter"&&inFlow()&&e.target.tagName==="INPUT"&&e.target.type!=="search"&&!e.target.dataset.prodq&&!e.isComposing){e.preventDefault();tryNext()}});
+document.addEventListener("click",e=>{if(UI.jump&&!e.target.closest("#mprog")){UI.jump=false;renderNav()}},true);
 document.addEventListener("click",e=>{
   const b=e.target.closest("button,[data-act]");if(!b||b.disabled)return;const d=b.dataset;
   if(d.voorstel){setPath(S,d.voorstel,+d.v);save();render();return}
@@ -2408,6 +2420,8 @@ document.addEventListener("click",e=>{
   if(d.pcadres){const it=PC[d.w].items.find(x=>hnStr(x)===d.pcadres);if(it){zetAdres(d.w,it);PC[d.w].state="ok";pcMsg(d.w);soft()}return}
   if(d.bijldel){BIJL=BIJL.filter(f=>f.id!==d.bijldel);bijlMsg=null;bijlBewaar();render();return}
   if(d.plafond){S.plafond=S.plafond===d.plafond?"":d.plafond;if(S.plafond==="nee")zetPlafond();else plafondTerug();save();render();return}
+  if(d.restnvt){const g=sanGroups().find(([k])=>k===d.restnvt)?.[1];if(!g)return;const keys=g.items.map(x=>x[0]).filter(k=>!S.san[k]?.mode);keys.forEach(k=>{(S.san[k]||(S.san[k]={})).mode="nvt"});UI.restUndo={gk:d.restnvt,keys};save();render();return}
+  if(d.restterug){(UI.restUndo?.keys||[]).forEach(k=>{if(S.san[k]?.mode==="nvt")S.san[k].mode=""});UI.restUndo=null;save();render();return}
   if(d.san){const s=S.san[d.san]||(S.san[d.san]={});s.mode=s.mode===d.v?"":d.v;if(s.mode==="weet"&&!s.aantal)s.aantal=1;if(s.mode==="later"&&!levOf(s.lev))s.lev=levAdvies(d.san);save();render();return}
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
   if(d.sanq){const s=S.san[d.sanq];s.aantal=Math.max(1,(s.aantal||1)+Number(d.d));save();render();return}
@@ -2458,6 +2472,7 @@ document.addEventListener("click",e=>{
     case "oall":UI.ordersAll=!UI.ordersAll;loadOrders();break;
     case "logout":if(confirm("Uitloggen op dit apparaat?"))logout();break;
     case "beheer":if(!isAdmin())break;if(inFlow()&&hasDraft())resumePage=S.page;S.page="beheer";closeBon();save();loadBeheer();window.scrollTo({top:0});break;
+    case "jump":UI.jump=!UI.jump;renderNav();break;
     case "bofclear":UI.bof="";render();break;
     case "totpstart":if(ADM.sellers.find(x=>x.id===ME?.id)?.totpActief&&!confirm("Opnieuw instellen? De oude code in je app werkt daarna niet meer."))break;
       admAction("adminTotpStart",{}).then(async r=>{if(!r)return;ADM.totp=r;render();await laadQr();const el=$("#qr");if(el&&window.QRCode){el.innerHTML="";new QRCode(el,{text:r.uri,width:168,height:168})}});break;
