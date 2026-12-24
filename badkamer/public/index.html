@@ -689,6 +689,10 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .code.sm{font-size:13px;padding:2px 6px;word-break:break-all}
 @media (max-width:640px){.gkrow{flex-wrap:wrap}.gkr-a{width:100%}}
 .ap,.ap .apg{min-width:0}.ap{grid-template-columns:minmax(0,1fr)}.ap .apg{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}.apr span,.apok span{min-width:0;overflow-wrap:anywhere}.ap .apg>b{font-size:14px}.apr{display:flex;gap:14px;justify-content:space-between;align-items:baseline;font-size:14px;line-height:1.45;padding:6px 0;border-bottom:1px solid var(--hair)}.apr b{white-space:nowrap}.apok{display:flex;gap:10px;align-items:flex-start;margin-top:6px;padding:14px;border-radius:12px;background:var(--bg2);font-size:15px;font-weight:600;cursor:pointer}.apok.let{box-shadow:0 0 0 2px var(--orange);background:var(--orange-soft)}.btn.zacht{opacity:.45}.vw{margin:0;padding-left:18px;display:grid;gap:8px}
+.naar-teken{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:20px;border-radius:18px;background:var(--accent-soft)}.naar-teken>div{display:grid;gap:2px;flex:1 1 220px}.naar-teken small{font-size:14px;color:var(--label2)}
+body.teken .mprog,body.teken .steps,body.teken .nav-act .icb,body.teken .mgk,body.teken .mg,body.teken .afroep .note{display:none!important}
+.tekenen .ln span:first-child{min-width:0}.tekenen .ln span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}.tekenen .ln small{display:block;font-size:13px;color:var(--label2)}.vrij{margin:0;white-space:pre-line}
+.tk{display:flex;align-items:center;gap:12px;padding:12px 16px}.tk+.tk{border-top:1px solid var(--hair)}.tk>div{display:grid;gap:1px;flex:1;min-width:0}.tk small{font-size:14px;font-weight:600;color:var(--accent)}.tk.fout small{color:var(--orange)}.tk span{font-size:13px;color:var(--label2)}
 .apok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
 .richt{margin:0;padding:12px 14px;border-radius:12px;background:var(--bg2);font-size:13px;color:var(--label2);line-height:1.45}
 .dkpd{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid var(--sep)}.dkpd .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}.dkpd div{display:grid;flex:1}.dkpd small{font-size:13px;color:var(--label2)}
@@ -1730,13 +1734,29 @@ const segc=(path,opts)=>`<div class="segc">${opts.map(([v,t])=>`<button type="bu
 const opt=(attrs,pressed,icon,t,d)=>`<button type="button" class="opt" ${attrs} aria-pressed="${pressed}"><span class="tick">${ic("check")}</span><span class="ico">${icon}</span><span class="t">${t}</span><span class="d">${d}</span></button>`;
 
 /* ================= page views ================= */
+// Openstaande orders van deze verkoper, belangrijkste eerst
+function startTaken(){
+  if(!data.live||isCtrl())return [];
+  const eigen=resumePage&&hasDraft()?orderId():null;
+  return orders.items.filter(o=>o.status!=="Geannuleerd"&&o.id!==eigen&&(!UI.ordersAll||o.verkoper===S.verkoper)).map(o=>{
+    const j=parseOrder(o),open=`data-open="${o.id}"`,lijst='data-act="orders"';
+    if(o.status==="Concept"&&j){const g=o.goedk?.status;
+      return g==="Goedgekeurd"?{o,n:0,t:"Goedgekeurd: laat de klant tekenen",a:open,k:"goed"}:g==="Afgewezen"?{o,n:0,t:"Afgewezen: pas de order aan",a:open,k:"fout"}:
+        g==="Aangevraagd"?{o,n:1,t:"Wacht op goedkeuring",a:open}:j.S.afroep?{o,n:2,t:"Afroep afmaken",a:open}:{o,n:3,t:"Concept: nog afmaken",a:open}}
+    if(o.status==="Getekend"){
+      if(o.exact==="Fout")return {o,n:0,t:"Fout bij Exact",a:lijst,k:"fout",b:"Bekijk"};
+      if(o.nr&&!o.heeftPdf&&j)return {o,n:1,t:"PDF staat nog niet bij de order",a:lijst,b:"Bekijk"};
+      if(o.later&&o.nr&&j?.doc?.tot)return {o,n:4,t:"Kiest later: afroep plannen",a:`data-afroep="${o.id}"`,b:"Afroep"}}
+    return null}).filter(Boolean).sort((a,b)=>a.n-b.n||String(b.o.datum).localeCompare(String(a.o.datum)));
+}
+function takenBlok(L){return `<div class="block taken"><span class="block-t">Te doen<small>${L.length} ${L.length===1?"order":"orders"}</small></span><div class="lines">${L.slice(0,5).map(x=>`<div class="tk ${x.k||""}"><div><b>${esc(x.o.naam||"Zonder naam")}</b><small>${x.t}</small><span class="num">${[x.o.nr?"Order "+x.o.nr:"",eur(x.o.totaal),x.o.datum?nlDate(x.o.datum):""].filter(Boolean).join(" · ")}</span></div><button type="button" class="btn sm ${x.n<2?"dark":""}" ${x.a}>${x.b||"Verder"}</button></div>`).join("")}</div>${L.length>5?`<button type="button" class="btn sm ghost" data-act="orders">Alle ${L.length} in Mijn orders</button>`:""}</div>`}
 function pStart(){
-  const draft=resumePage&&hasDraft();
+  const draft=resumePage&&hasDraft(),taken=startTaken();
   return `<div class="page"><div class="ph-head"><div class="eyebrow">Verkooporder badkamer</div><h1>${mijnNaam()?"Hoi "+esc(mijnNaam().split(" ")[0])+".":"Welkom."} <span>${isCtrl()?"Klaar voor de eindcontrole?":"Klaar voor een nieuwe badkamer?"}</span></h1>
     <p class="lead">In ${pages().length} korte stappen van klant tot getekende koopovereenkomst. Alles wordt tussendoor bewaard, met klant en deal ingevuld ook online als concept.</p></div>
     ${draft?`<div class="resume"><b>${S.afroep?"Afroep bezig":"Order in bewerking"}${S.klant.naam?" · "+esc(S.klant.naam):""}</b><span>${esc([S.editNr?"Order "+S.editNr:"",S.deal,eur(totals().tot)].filter(Boolean).join(" · "))}</span><div class="acts"><button class="btn dark" data-act="resume">Verder gaan</button><button class="btn ghost" data-act="reset">Weggooien</button></div></div>`:""}
     <div class="done-acts">${isCtrl()?`<p class="hint" style="flex-basis:100%;margin:0 0 4px">Als controleur open je een bestaande order en controleer en wijzig je alles met de klant. Verandert de prijs, dan geeft de klant opnieuw akkoord en tekent opnieuw. Nieuwe orders maak je niet.</p>`:`<button class="btn primary" data-act="start" ${S.verkoper.trim()?"":"disabled"}>${draft?"Nieuwe order beginnen":"Order starten"} ${ic("right")}</button>`}<button class="btn${isCtrl()?" primary":""}" data-act="orders" ${S.verkoper.trim()?"":"disabled"}>${ic("list")} ${isCtrl()?"Alle orders":"Mijn orders"}</button></div>
-    <div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>
+    ${taken.length?takenBlok(taken):`<div class="start-hero only-m"><img class="sh-logo" src="${LOGO.fullDark}" alt="De Badkamer Expert"><ul><li>${ic("check")}All-in pakket A, B of C met vaste prijs</li><li>${ic("check")}De klant ziet de badkamer live groeien</li><li>${ic("check")}Getekend op de tablet, PDF voor de klant</li></ul></div>`}
     <div class="me"><span class="av">${esc(initials(mijnNaam()))}</span><div><b>${esc(mijnNaam()||"…")}</b><span>${rolNaam(ME?.rol)} · ingelogd met je persoonlijke code</span></div>${ME?.pinNodig?`<button class="btn sm ghost" data-act="pinwijzig">Marge-PIN</button>`:""}<button class="btn sm ghost" data-act="logout">Uitloggen</button></div>
     <div class="form">${inp("orderdatum","Orderdatum",{type:"date"})}</div>
     <button class="adm-card" data-act="afroep"><span class="ico">${ic("cal")}</span><span><b>Afroep</b><small>Tweede afspraak: een getekende order nalopen en definitief maken</small></span>${ic("right")}</button>
@@ -2048,6 +2068,20 @@ function pControle(){
   <div class="fld"><label class="lb" for="f-extra">Extra opmerkingen <em>optioneel · komt op de koopovereenkomst</em></label>
   <textarea class="in" id="f-extra" data-bind="extra" placeholder="Bijv. sleutel ophalen bij de buren." style="min-height:96px">${esc(S.extra||"")}</textarea></div>
   ${gkBlok()}
+  ${submitErr?`<div class="note err"><span><b>Niet opgeslagen.</b> ${esc(submitErr)}</span></div>`:""}
+  ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}
+  <div class="naar-teken"><div><b>Klaar om te tekenen?</b><small>${todo.length?"Vul eerst de ontbrekende gegevens in.":goedkInfo().nodig?"Eerst is goedkeuring van het management nodig.":"De klant krijgt een eigen scherm met prijs, koopovereenkomst en handtekening."}</small></div><button type="button" class="btn primary" data-act="tekenen">${ic("pen")} Tekenen met de klant</button></div>
+  ${S.afroep&&S.editStatus==="Getekend"?`<p class="hint intern">De afroep blijft op dit apparaat tot de klant opnieuw tekent. De getekende order verandert tot dan niet.</p>`:`<div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`}`;
+}
+// Het scherm dat de klant ziet: inhoud, prijs, koopovereenkomst en handtekening; niets interns
+function pTekenen(){
+  const k=S.klant,d=docAll(),D=delenVan(d),multi=D.length>1;
+  const lijst=R=>R.map(x=>`<div class="ln"><span>${esc(x.t)}${x.noot?`<small>${esc(x.noot)}</small>`:""}</span><span>${esc(x.r||"")}</span></div>`).join("");
+  return `${D.map((x,i)=>{const R=[...deelRegels(x),...deelSan(x)];return `<div class="block"><span class="block-t">${multi?esc(deelNaam(x,i)):esc(x.deal||"Uw order")}${multi?`<small class="num">${eur(x.tot)}</small>`:""}</span><div class="lines">${lijst(R)}</div></div>`}).join("")}
+  <div class="lines">${lijst([{t:"Naam",r:k.naam},{t:"Adres",r:[k.adres,[k.postcode,k.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", ")},...(d.plan.uitvoer?[{t:"Uitvoering",r:d.plan.uitvoer}]:[])])}</div>
+  ${[["Afspraken",d.plan.afspraken],["Opmerkingen",d.extra]].filter(([,v])=>String(v||"").trim()).map(([t,v])=>`<div class="block"><span class="block-t">${t}</span><p class="vrij">${esc(v)}</p></div>`).join("")}
+  ${afroepBlok()}${totalCard(totalsAll())}
+  ${dealCfg().richtprijs?`<p class="richt">${esc(RICHTPRIJS)}</p>`:""}
   <div class="kov ${akkoordGeldig()?"ok":""}${isBadAk()?" bad":""}"><span class="ico">${ic(akkoordGeldig()?"check":"file")}</span><div><b>${akkoordGeldig()?"De klant is akkoord met de koopovereenkomst":"Koopovereenkomst"}</b><small>${akkoordGeldig()?"Gelezen en akkoord gegeven. Bij een wijziging in de prijs moet de klant opnieuw akkoord geven.":S.akkoord?"De prijs is gewijzigd. Laat de klant de koopovereenkomst opnieuw lezen en akkoord geven.":"Laat de klant de volledige koopovereenkomst lezen en akkoord geven."}</small></div><button class="btn ${akkoordGeldig()?"sm":"primary sm"}" data-act="kovopen">${akkoordGeldig()?"Opnieuw lezen":"Lezen en akkoord geven"}</button></div>
   <div class="sigwrap"><div class="sig-head"><span class="block-t">Handtekening klant</span>${segc("sigMode",[["draw","Tekenen"],["type","Typen"]])}</div>
   ${S.sigMode==="type"?`<div class="form">${inp("sigText","Naam zoals de klant tekent",{full:1,ac:"name"})}</div>
@@ -2056,9 +2090,15 @@ function pControle(){
     <div class="sig-bar"><span class="hint">${S.sigMode==="type"?"Getypte handtekening":"Getekende handtekening"} · ${esc(k.naam||"Klant")} · ${nlDate(S.orderdatum)}</span><button class="btn sm ghost" data-act="sigclear" ${S.sig?"":"disabled"}>Wissen</button></div>
     <div class="form">${inp("plaats","Plaats van ondertekening",{req:1,ph:"Bijv. Zwijndrecht"})}</div></div>
   ${submitErr?`<div class="note err"><span><b>Niet opgeslagen.</b> ${esc(submitErr)}</span></div>`:""}
-  ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}
-  ${S.afroep&&S.editStatus==="Getekend"?`<p class="hint intern">De afroep blijft op dit apparaat tot de klant opnieuw tekent. De getekende order verandert tot dan niet.</p>`:`<div class="intern"><button class="btn ghost" data-submit="Concept" ${busy||!data.live||mC.length?"disabled":""}>Opslaan als concept</button></div>`}`;
+  ${!data.live?`<div class="note"><span><b>Opslaan staat uit.</b> Deze weergave is niet verbonden met Airtable.</span></div>`:""}`;
 }
+// Pas naar het tekenscherm als er niets meer ontbreekt en er geen goedkeuring open staat
+function naarTekenen(){
+  const todo=missing("Getekend").filter(([p])=>p!=="controle"),gk=goedkInfo().nodig;
+  if(todo.length||gk){warnFor="controle";render();setTimeout(()=>$(todo.length?"#view .todo":"#view .gk")?.scrollIntoView({block:"center",behavior:"smooth"}),60);return}
+  UI.teken=true;warnFor=null;closeBon();render();window.scrollTo({top:0});
+}
+
 /* Status van een wijziging aan een order die al in Exact staat */
 function wijzigStatus(r){const x=r.exact;
   return !x||x.state==="wacht"?`<div class="nr-wait"><span class="spin"></span>Wijziging wordt doorgezet naar Exact…</div>`
@@ -2254,10 +2294,11 @@ function renderBon(){patch($("#bon"),`<span class="grab"></span><button class="b
 function renderFoot(){
   $("#foot").hidden=!inFlow();if(!inFlow())return;
   const t=totalsAll(),i=curIdx(),p=pages()[i],last=i===pages().length-1,miss=pageMissing(p),warned=warnFor===p.id&&miss.length,mG=missing("Getekend");
-  const next=last?`<button class="btn primary next" data-submit="Getekend" ${busy||!data.live||mG.length?"disabled":""}>${busy?"Opslaan…":(S.editId?"Opslaan":"Order plaatsen")}</button>`
+  const next=last&&!UI.teken?`<button class="btn primary next" data-act="tekenen">Tekenen ${ic("chev")}</button>`
+    :last?`<button class="btn primary next" data-submit="Getekend" ${busy||!data.live||mG.length?"disabled":""}>${busy?"Opslaan…":(S.editId?"Opslaan":"Order plaatsen")}</button>`
     :`<button class="btn primary next" data-act="next">Verder ${ic("chev")}</button>`;
   const sub=warned?`<span class="w">Nog leeg: ${esc(miss.map(m=>m[1]).join(", "))}</span>`
-    :last&&mG.length?`<span class="w">Nog nodig: ${esc(mG.map(m=>m[1]).join(", "))}</span>`
+    :last&&mG.length&&(UI.teken||mG.some(([p])=>p!=="controle"))?`<span class="w">Nog nodig: ${esc(mG.map(m=>m[1]).join(", "))}</span>`
     :`<span><span class="only-d">incl. btw</span><button class="link only-m" data-act="openbon">Overzicht</button></span>`;
   const auto=`<span id="autos">${autoTekst()}</span>`;
   patch($("#footIn"),`<div class="tot"><b class="num tot-v" data-count="${t.tot}">${eur(t.tot)}</b>${margeBtn(t)}${sub.replace(/<\/span>$/,auto+"</span>")}</div><button class="btn ghost back" data-act="prev" aria-label="Terug">${ic("left")}<span>Terug</span></button>${next}`);
@@ -2268,6 +2309,7 @@ function renderView(){
   else if(S.page==="done")h=pDone();
   else if(S.page==="orders")h=pOrders();
   else if(S.page==="beheer")h=pBeheer();
+  else if(UI.teken)h=`<div class="page tekenen"><div class="ph-head"><div class="eyebrow">De Badkamer Expert</div><h1>Uw order. <span>Controleer en teken.</span></h1></div>${pTekenen()}</div>`;
   else{const p=curPage();
     h=`<div class="page"><div class="ph-head">${UI.km?`<span class="km-pill">${ic("eye")} Klantweergave</span>`:""}<div class="eyebrow">${meerdereDelen()&&DEEL_PAGINAS.has(p.id)?`<b class="deel-tag">${esc(deelNaam({deal:S.deal},actiefIdx()))}</b> `:""}${esc(faseNaam(p.phase))} <span>· stap ${curIdx()+1} van ${pages().length}</span></div><h1>${h1Of(p)}</h1>${p.lead?`<p class="lead">${p.lead}</p>`:""}</div>
     ${conn.state==="error"?`<div class="note err"><span><b>Airtable niet bereikbaar.</b> ${esc(conn.err)}</span><button class="btn sm" data-act="reload">Opnieuw</button></div>`:""}${p.view()}</div>`}
@@ -2297,11 +2339,17 @@ function render(){
   if(S.page==="done"&&!result)S.page="start";
   if(S.page==="beheer"&&!isAdmin())S.page="start";
   if(!["start","done","orders","beheer"].includes(S.page)&&curIdx()<0){const all=ALL_PAGES.map(p=>p.id),i=all.indexOf(S.page);S.page=i<0?"klant":(all.slice(i).find(id=>pages().some(p=>p.id===id))||pages().at(-1).id)}
+  // Het tekenscherm vervalt zodra er toch iets ontbreekt (bijv. de server vraagt goedkeuring) of je de stap verlaat
+  if(UI.teken&&(S.page!=="controle"||goedkInfo().nodig||missing("Getekend").some(([p])=>p!=="controle")))UI.teken=false;
+  document.body.classList.toggle("teken",!!UI.teken);
   document.body.classList.toggle("wide",S.page==="beheer");
-  document.body.classList.toggle("km",UI.km&&inFlow());
+  document.body.classList.toggle("km",(UI.km||!!UI.teken)&&inFlow());
   document.body.classList.toggle("mg-dicht",!margeOpen());
   renderNav();renderVis();renderView();renderFoot();renderBon();countUp();syncInd();
+  // Voor "Te doen" op het startscherm de orders ophalen, hooguit eens per halve minuut
+  if(S.page==="start"&&data.live&&ME&&!isCtrl()&&orders.state!=="loading"&&Date.now()-takenOp>30000){takenOp=Date.now();setTimeout(loadOrders,0)}
 }
+let takenOp=0;
 function soft(){queueMicrotask(()=>{const s=$(".mg-slot");if(s)patch(s,margeBtn(totals(),"lg"));
   document.querySelectorAll("[data-mgdeel]").forEach(el=>{const o=alleSecties()[+el.dataset.mgdeel];if(o)patch(el,margeBtn(metSectie(o,()=>totals()),"lg"))});
 if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levkey):margePop()});renderNav();renderVis();renderFoot();renderBon();countUp();syncInd();
@@ -2309,7 +2357,7 @@ if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levk
 function go(id){
   const from=curIdx(),toI=pages().findIndex(p=>p.id===id);
   navDir=(toI<0||from<0)?(id==="start"?"back":"fwd"):(toI<from?"back":"fwd");
-  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;UI.jump=false;UI.restUndo=null;UI.sanOpen=null;pdfMsg=null;closeBon();save();planAuto(800);
+  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;UI.jump=false;UI.restUndo=null;UI.sanOpen=null;UI.teken=false;pdfMsg=null;closeBon();save();planAuto(800);
   document.documentElement.dataset.dir=navDir;
   if(document.startViewTransition&&!reduceMotion()){vtRunning=true;const vt=document.startViewTransition(()=>{render();window.scrollTo({top:0})});vt.finished.finally(()=>{vtRunning=false})}
   else{render();window.scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}
@@ -2515,7 +2563,8 @@ document.addEventListener("click",e=>{
     case "unlink":S.klant.relatieId=null;S.klant.relatieCode="";save();render();break;
     case "next":tryNext();break;
     case "force":step(1);break;
-    case "prev":step(-1);break;
+    case "prev":if(UI.teken){UI.teken=false;render();window.scrollTo({top:0})}else step(-1);break;
+    case "tekenen":naarTekenen();break;
     case "km":UI.km=!UI.km;render();break;
     case "sigclear":S.sig="";if(S.sigMode==="type")S.sigText="";save();render();break;
     case "reload":loadCatalog();break;
