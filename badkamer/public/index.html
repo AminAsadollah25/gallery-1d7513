@@ -2022,7 +2022,7 @@ function pControle(){
     ${row("Klant","klant",`<b>${esc(k.naam)||"—"}</b>\n${esc([k.adres,[k.postcode,k.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", "))}${k.gemeente?esc(" · gemeente "+k.gemeente+(k.provincie?", "+k.provincie:"")):""}\n${esc([k.tel1,k.tel2,k.email].filter(Boolean).join(" · "))}${k.afleverIdem?"":"\nAfleveren: "+esc(k.aflever)}`)}
     ${row("Deal",pages().some(p=>p.id==="pakket")?"pakket":"deal",`${esc(S.deal)||"Nog niet gekozen"}${docModel().pakket?"\n"+esc(docModel().pakket.naam):""}`)}
     ${pages().some(p=>p.id==="opties")?row("Opties","opties",upgLines().map(l=>esc(l.label||(l.qty>1?l.qty+"× ":"")+l.u.naam)).join("\n")||"Geen"):""}
-    ${row("Sanitair en tegels",pages().some(p=>p.id==="sanitair")?"sanitair":"tegels",esc(sanVol.join("\n"))||"Nog niets gekozen")}
+    ${row("Sanitair en tegels",pages().some(p=>p.id==="sanitair")?"sanitair":"tegels",esc(sanVol.join("\n"))||(st=>st.done===0?"Nog niets gekozen":st.done===st.n?"Niets nodig":`${st.done} van ${st.n} ingevuld, niets gekozen`)(sanStats()))}
     ${row("Planning","planning",esc([S.plan.uitvoer&&"Uitvoering "+uitvoerTxt(S.plan.uitvoer)].filter(Boolean).join("\n"))||"Nog niet gepland")}
   </div>
   ${afroepBlok()}${totalCard(totalsAll())}
