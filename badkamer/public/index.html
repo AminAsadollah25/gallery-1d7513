@@ -168,6 +168,7 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .prijs-deel{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--sep)}.prijs-deel:first-of-type{border-top:0;padding-top:0}.pd-n{font-size:15px}.voorstel{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.voorstel .lb{margin-right:4px}.prijs-later span{display:flex;gap:8px;align-items:flex-start}
 .delen .dl{display:grid;border:1px solid var(--sep);border-radius:14px;overflow:hidden}.delen .dr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--sep)}.delen .dr:first-child{border-top:0}.delen .dr.on{background:var(--accent-soft)}.delen .dr b{flex:1;min-width:0}.delen .dn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg3);font-size:13px;font-weight:600;flex:none}.delen .dr.on .dn{background:var(--accent);color:#fff}.delen>.btn{justify-self:start;margin-top:10px}.deel-hint{margin:-4px 0 8px}.deel-tag{color:var(--accent);font-weight:600}
 .si{display:grid;gap:12px;padding:14px 16px;position:relative}.si.bad{background:rgb(255 59 48 / .06);box-shadow:inset 3px 0 0 #FF3B30}.si.bad .err{font-size:13px}
+.si.mini{display:block;padding:0}.si-mini{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.si-mini .nm{font-size:17px;display:flex;align-items:center;gap:10px;flex:none;max-width:60%}.si-mini .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--sep)}.si-sum{flex:1;min-width:0;text-align:right;font-size:15px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.si-mini svg{width:16px;height:16px;flex:none;color:var(--label3);transform:rotate(90deg)}
 .si-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .si-top .nm{flex:1;min-width:110px;font-size:17px;display:flex;align-items:center;gap:10px}
 .si-top .dot{width:8px;height:8px;border-radius:50%;background:var(--sep);flex:none;transition:background .2s}
@@ -235,6 +236,8 @@ textarea.in{height:auto;min-height:140px;padding:14px 16px;resize:vertical;line-
 .bar .tot b{font-size:21px;font-weight:600;letter-spacing:-.02em}
 .bar .tot span{font-size:13px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar .tot span.w{color:var(--orange)}
+.bar .tot .as{font-style:normal;display:inline-flex;align-items:center;gap:4px;margin-left:6px;vertical-align:-3px}.bar .tot .as svg{width:15px;height:15px}.bar .tot .as span{overflow:visible}.bar .tot .as small{display:none;font-size:13px}.bar .tot .as-fout{color:var(--orange)}.bar .tot .as-fout span{color:var(--orange)}
+@media (max-width:640px){.bar .tot .as span{display:none}.bar .tot .as small{display:inline}}
 .bar .tot .link{font-size:13px}
 .bar .next{height:48px;padding:0 28px;font-size:17px;font-weight:500}
 
@@ -685,7 +688,8 @@ body.mg-dicht .mg,body.mg-dicht .mgpop{display:none!important}
 .authbox .totp{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.qr{width:168px;height:168px;background:#fff;padding:6px;border-radius:10px;border:1px solid var(--hair)}.totp-r{display:grid;gap:10px;flex:1;min-width:240px}.totp-r ol{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .code.sm{font-size:13px;padding:2px 6px;word-break:break-all}
 @media (max-width:640px){.gkrow{flex-wrap:wrap}.gkr-a{width:100%}}
-.ap,.ap .apg{min-width:0}.ap{grid-template-columns:minmax(0,1fr)}.ap .apg{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}.apr span,.apok span{min-width:0;overflow-wrap:anywhere}.ap .apg>b{font-size:14px}.apr{display:flex;gap:14px;justify-content:space-between;align-items:baseline;font-size:14px;line-height:1.45;padding:6px 0;border-bottom:1px solid var(--hair)}.apr b{white-space:nowrap}.apok{display:flex;gap:10px;align-items:flex-start;margin-top:6px;padding:14px;border-radius:12px;background:var(--bg2);font-size:15px;font-weight:600;cursor:pointer}.apok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
+.ap,.ap .apg{min-width:0}.ap{grid-template-columns:minmax(0,1fr)}.ap .apg{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}.apr span,.apok span{min-width:0;overflow-wrap:anywhere}.ap .apg>b{font-size:14px}.apr{display:flex;gap:14px;justify-content:space-between;align-items:baseline;font-size:14px;line-height:1.45;padding:6px 0;border-bottom:1px solid var(--hair)}.apr b{white-space:nowrap}.apok{display:flex;gap:10px;align-items:flex-start;margin-top:6px;padding:14px;border-radius:12px;background:var(--bg2);font-size:15px;font-weight:600;cursor:pointer}.apok.let{box-shadow:0 0 0 2px var(--orange);background:var(--orange-soft)}.btn.zacht{opacity:.45}.vw{margin:0;padding-left:18px;display:grid;gap:8px}
+.apok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
 .richt{margin:0;padding:12px 14px;border-radius:12px;background:var(--bg2);font-size:13px;color:var(--label2);line-height:1.45}
 .dkpd{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid var(--sep)}.dkpd .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}.dkpd div{display:grid;flex:1}.dkpd small{font-size:13px;color:var(--label2)}
 .vsom{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);font-size:15px}.vsom b.num{font-size:17px}
@@ -1422,8 +1426,8 @@ const online=()=>!!orderId()&&S.bewaard===inhoudNu();
 const autoMag=()=>!!(data.live&&ME&&!isCtrl()&&!busy&&!UI.gkBusy&&!S.autoStop&&S.page!=="done"&&(!S.editId||S.editStatus==="Concept")&&S.goedk?.status!=="Aangevraagd"&&S.klant.naam.trim()&&S.deal&&!missing("Concept").length);
 const autoVuil=()=>autoMag()&&inhoudNu()!==S.bewaard;
 const AUTO_TEKST={bezig:"Bewaren…",ok:"Bewaard",fout:"Niet online bewaard"};
-const autoTekst=()=>autoStand?" · "+AUTO_TEKST[autoStand]:"";
-function autoToon(stand){autoStand=stand;const el=$("#autos");if(el)el.textContent=autoTekst()}
+const autoTekst=()=>autoStand?` <i class="as as-${autoStand}" role="img" aria-label="${AUTO_TEKST[autoStand]}" title="${AUTO_TEKST[autoStand]}">${ic(autoStand==="ok"?"check":autoStand==="fout"?"cloudoff":"cloud")}<span>${AUTO_TEKST[autoStand]}</span>${autoStand==="fout"?"<small>Niet online</small>":""}</i>`:"";
+function autoToon(stand){autoStand=stand;const el=$("#autos");if(el)el.innerHTML=autoTekst()}
 async function autoBewaar(){
   if(autoBezig){planAuto();return}
   if(!autoVuil())return;
@@ -1582,10 +1586,10 @@ function contractHtml(d){const k=d.klant,D=delenVan(d),multi=D.length>1,regel=(a
   ${d.afroep?`<section><h3>Wijzigingen bij afroep</h3>${d.afroep.plus.map(r=>regel(esc("Erbij: "+r.n),"")).join("")}${d.afroep.min.map(r=>regel(esc("Vervallen: "+r.n),"")).join("")}${regel(`Orderbedrag van ${nlDate(d.afroep.datum)}`,eur(d.afroep.was))}${d.afroep.meer?regel("Meerprijs","+ "+eur(d.afroep.meer)):""}${d.afroep.minder?regel("Minderprijs","− "+eur(d.afroep.minder)):""}${regel("Nieuw orderbedrag",eur(d.afroep.tot))}</section>`:""}
   <section class="ktot">${multi?D.map((x,i)=>regel(esc(deelNaam(x,i)),eur(x.tot),"deel")).join(""):""}<div><span>Totaal incl. btw</span><b class="num">${eur(d.tot.tot)}</b></div>${d.tot.termijnen?d.tot.termijnen.map(x=>regel(`${esc(x.naam)}<small>${esc(termijnNoot(x))}</small>`,bedragTxt(x.bedrag))).join("")+(d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""):
   `${d.tot.aan?regel("Aanbetaling",eur(d.tot.aan)):""}${d.tot.al?regel("Al betaald in showroom",eur(d.tot.al)):""}${d.tot.aan||d.tot.al?regel("Restbedrag, uiterlijk 2 dagen voor levering",eur(Math.max(0,d.tot.tot-Math.max(d.tot.aan,d.tot.al)))):""}`}</section>
-  <section><h3>Voorwaarden</h3><p class="kv">${esc(VOORWAARDEN)}</p></section>`}
+  <section><h3>Voorwaarden</h3><ul class="vw">${VOORWAARDEN.replace(/\. (?=[A-Z])/g,".\n").split("\n").map(z=>`<li>${esc(z)}</li>`).join("")}</ul></section>`}
 function openKov(){const m=$("#kov");m.innerHTML=`<div class="kov-sheet" role="dialog" aria-modal="true" aria-label="Koopovereenkomst"><div class="kov-body">${contractHtml(docAll())}${heeftAandacht()?aandachtHtml():""}</div>
-  <div class="kov-foot"><span class="hint">De klant leest de koopovereenkomst en geeft daarna akkoord.</span><button class="btn ghost" data-act="kovsluit">Sluiten</button><button class="btn primary" data-act="kovakkoord"${heeftAandacht()?" disabled":""}>${ic("check")} Akkoord</button></div></div>`;
-  const ap=m.querySelector("#kovap");if(ap)ap.addEventListener("change",()=>{m.querySelector("[data-act=kovakkoord]").disabled=!ap.checked});
+  <div class="kov-foot"><span class="hint">${heeftAandacht()?"Vink onderaan de aandachtspunten aan en geef daarna akkoord.":"De klant leest de koopovereenkomst en geeft daarna akkoord."}</span><button class="btn ghost" data-act="kovsluit">Sluiten</button><button class="btn primary${heeftAandacht()?" zacht":""}" data-act="kovakkoord">${ic("check")} Akkoord</button></div></div>`;
+  const ap=m.querySelector("#kovap");if(ap)ap.addEventListener("change",()=>{m.querySelector("[data-act=kovakkoord]").classList.toggle("zacht",!ap.checked);ap.closest(".apok").classList.remove("let")});
   m.hidden=false;document.body.classList.add("locked");m.querySelector(".kov-body").scrollTop=0;setTimeout(()=>m.classList.add("open"))}
 function sluitKov(){const m=$("#kov");m.classList.remove("open");document.body.classList.remove("locked");setTimeout(()=>{if(!m.classList.contains("open")){m.hidden=true;m.innerHTML=""}},250)}
 
@@ -1684,6 +1688,8 @@ const IC={
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   right:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  cloud:'<path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 9.5 4.3 4.3 0 0 0 7 18Z"/>',
+  cloudoff:'<path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 9.5 4.3 4.3 0 0 0 7 18ZM4 4l16 16"/>',
   left:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
   wrench:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.2L3.5 17.5a2.1 2.1 0 0 0 3 3l5.8-5.7a4 4 0 0 0 5.2-5.3l-2.6 2.6-2.5-.5-.5-2.5z"/>',
   plan:'<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h8v11M11 14h10"/>',
@@ -1931,11 +1937,17 @@ function prodInfo(s){const i=s.info;if(!i)return "";const per=eenheidNl(i.per);c
 function renderSug(key){const el=$("#sug-"+key);if(el)el.innerHTML=sugHtml(key)}
 function pSan(keys){
   const groups=sanGroups().filter(([k])=>inKeys(keys,k)),st=sanStats(keys),metRuimtes=keys.includes("tegels")&&(S.ruimtes||[]).length>0;
+  const nogOpen=new Set(sanMissing(keys).map(m=>m[0]));
   const mis=warnFor===curPage()?.id?sanMissing(keys):[],misBy=k=>mis.filter(m=>m[0]==="san."+k).map(m=>m[1].replace(/^[^:]*:\s*/,""));
   const item=([key,label,extra],type,bron)=>{const s=S.san[key]||{};const hasCat=data.live;
+    // Klaar = niets meer in te vullen en niets om op te letten
+    const klaar=!!s.mode&&UI.sanOpen!==key&&!nogOpen.has("san."+key)&&!(S.afroep&&s.mode==="later")&&!(s.mode==="weet"&&(dealCfg().model==="materiaal"||tegelType(key)==="sunshower")&&!(s.prijs>0))&&!(s.mode==="weet"&&s.m2nodig>0&&s.m2pak>0&&(s.aantal||1)*s.m2pak+1e-9<s.m2nodig);
+    if(klaar){const som=(s.mode==="nvt"?["Niet nodig"]:s.mode==="later"?["Kiest later",levOf(s.lev)?.naam,...laterVelden(key).map(([f])=>s[f]),type==="Tegels"?s.formaat:""]:
+        [s.naam||s.code,(s.aantal||1)>1?(dealCfg().pak&&type==="Tegels"?s.aantal+" pak":s.aantal+"×"):"",extra==="voeg"&&s.voeg?"voeg "+s.voeg:"",extra==="haaks"&&s.haaks?"haaks "+s.haaks:""]).filter(Boolean).join(" · ");
+      return `<div class="si mini" data-k="${key}" data-m="${s.mode}"><button type="button" class="si-mini" data-sanopen="${key}"><span class="nm"><span class="dot"></span>${label}</span><span class="si-sum">${esc(som)}</span>${ic("chev")}</button></div>`}
     const isExtra=String(key).includes("_"),geenLater=dealCfg().pak&&type==="Tegels"||tegelType(key)==="sunshower",prijsInfo=dealCfg().model==="materiaal"&&s.mode==="weet"?(s.prijs>0?`<span class="si-prijs num">${eurC(s.prijs)} per ${type==="Tegels"?"pak":"stuk"} · ${eur((s.aantal||1)*s.prijs)}</span>`:`<span class="si-prijs geen">${s.code?"Geen prijs in Exact voor dit artikel":"Kies een artikel uit Exact"}</span>`):"";
     const fout=misBy(key);
-    return `<div class="si${fout.length?" bad":""}" data-m="${s.mode||""}"><div class="si-top"><span class="nm"><span class="dot"></span>${label}${isExtra?`<button type="button" class="si-del" data-tegelmin="${key}" aria-label="Verwijder ${esc(label)}">${ic("x")}</button>`:""}</span><div class="segc">${(geenLater?[["weet","Gekozen"],["nvt","Niet nodig"]]:[["weet","Gekozen"],["later","Kiest later"],["nvt","Niet nodig"]]).map(([v,t])=>`<button type="button" data-san="${key}" data-v="${v}" aria-pressed="${s.mode===v}">${t}</button>`).join("")}</div></div>
+    return `<div class="si${fout.length?" bad":""}" data-k="${key}" data-m="${s.mode||""}"><div class="si-top"><span class="nm"><span class="dot"></span>${label}${isExtra?`<button type="button" class="si-del" data-tegelmin="${key}" aria-label="Verwijder ${esc(label)}">${ic("x")}</button>`:""}</span><div class="segc">${(geenLater?[["weet","Gekozen"],["nvt","Niet nodig"]]:[["weet","Gekozen"],["later","Kiest later"],["nvt","Niet nodig"]]).map(([v,t])=>`<button type="button" data-san="${key}" data-v="${v}" aria-pressed="${s.mode===v}">${t}</button>`).join("")}</div></div>
       ${!s.mode&&bron&&tegelType(key)==="wandtegel"&&["weet","later"].includes(S.san[bron]?.mode)?`<button type="button" class="btn sm zelfde" data-zelfde="${key}" data-bron="${bron}">Zelfde als vloertegel</button>`:""}
       ${s.mode==="weet"?`<div class="si-detail"><div class="pq"><input class="in code" type="text" data-prodq="${key}" data-type="${type}" value="${esc(s.code||"")}" placeholder="${hasCat?"Zoek op naam of artikelnummer":"Artikelnummer"}" aria-label="Artikelnummer ${label}" autocomplete="off">
         ${s.naam?`<span class="prod-nm">✓ ${esc(s.naam)}</span>`:""}${prodInfo(s)}<div class="sug" id="sug-${key}">${sugHtml(key)}</div></div>
@@ -2297,7 +2309,7 @@ if(mgOpen)$("#mgpop").innerHTML=mgOpen.dataset.levkey?levPop(mgOpen.dataset.levk
 function go(id){
   const from=curIdx(),toI=pages().findIndex(p=>p.id===id);
   navDir=(toI<0||from<0)?(id==="start"?"back":"fwd"):(toI<from?"back":"fwd");
-  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;UI.jump=false;UI.restUndo=null;pdfMsg=null;closeBon();save();planAuto(800);
+  if(inFlow())S.seen[S.page]=true;S.page=id;warnFor=null;UI.jump=false;UI.restUndo=null;UI.sanOpen=null;pdfMsg=null;closeBon();save();planAuto(800);
   document.documentElement.dataset.dir=navDir;
   if(document.startViewTransition&&!reduceMotion()){vtRunning=true;const vt=document.startViewTransition(()=>{render();window.scrollTo({top:0})});vt.finished.finally(()=>{vtRunning=false})}
   else{render();window.scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}
@@ -2351,6 +2363,8 @@ const VERD_WOORD={begane:0,parterre:0,eerste:1,tweede:2,derde:3,vierde:4,vijfde:
 function verdiepingNr(v){v=String(v||"").toLowerCase();const d=v.match(/\d+/);if(d)return +d[0];const w=Object.keys(VERD_WOORD).find(x=>v.includes(x));return w?VERD_WOORD[w]:null}
 const liftWarn=()=>S.klant.woningtype==="Appartement"&&S.klant.lift==="Nee"&&(verdiepingNr(S.klant.verdieping)??0)>=3;
 document.addEventListener("input",e=>{if(e.target.dataset?.bind==="klant.verdieping")setTimeout(()=>{const w=$("#lift-warn");if(w)w.style.display=liftWarn()?"":"none"})});
+// op window: loopt na de gewone klikafhandeling op document, en zet de scrollpositie terug
+window.addEventListener("click",()=>{if(!sanAnker)return;const el=document.querySelector(`.si[data-k="${CSS.escape(sanAnker.k)}"]`);if(el){const d=el.getBoundingClientRect().top-sanAnker.top;if(Math.abs(d)>1)window.scrollBy({top:d,behavior:"instant"})}sanAnker=null});
 document.addEventListener("input",e=>{if(e.target.id==="oq"){UI.oq=e.target.value;render()}});
 document.addEventListener("input",e=>{const el=e.target;
   if(el.id==="q"){runSearch(el.value);return}
@@ -2387,6 +2401,8 @@ document.addEventListener("change",e=>{if(e.target.dataset.check){S[e.target.dat
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="gk-code"){e.preventDefault();gkMetCode();return}
   if(e.key==="Escape"){closeBon();return}
   if(e.key==="Enter"&&inFlow()&&e.target.tagName==="INPUT"&&e.target.type!=="search"&&!e.target.dataset.prodq&&!e.isComposing){e.preventDefault();tryNext()}});
+let sanAnker=null;
+document.addEventListener("click",e=>{const si=e.target.closest?.(".si[data-k]");sanAnker=si?{k:si.dataset.k,top:si.getBoundingClientRect().top}:null;if(si)UI.sanOpen=si.dataset.k},true);
 document.addEventListener("click",e=>{if(UI.jump&&!e.target.closest("#mprog")){UI.jump=false;renderNav()}},true);
 document.addEventListener("click",e=>{
   const b=e.target.closest("button,[data-act]");if(!b||b.disabled)return;const d=b.dataset;
@@ -2429,7 +2445,8 @@ document.addEventListener("click",e=>{
     // Alles behalve de m²: een wand is een ander oppervlak dan de vloer
     ["mode","code","naam","merk","prodId","prijs","kost","info","m2pak","m2exact","voeg","lev","formaat"].forEach(f=>{if(van[f]!==undefined)n[f]=van[f]&&typeof van[f]==="object"?{...van[f]}:van[f]});
     n.aantal=n.aantal||1;m2Pakken(n);save();render();return}
-  if(d.restnvt){const g=sanGroups().find(([k])=>k===d.restnvt)?.[1];if(!g)return;const keys=g.items.map(x=>x[0]).filter(k=>!S.san[k]?.mode);keys.forEach(k=>{(S.san[k]||(S.san[k]={})).mode="nvt"});UI.restUndo={gk:d.restnvt,keys};save();render();return}
+  if(d.sanopen){render();return}
+  if(d.restnvt){const g=sanGroups().find(([k])=>k===d.restnvt)?.[1];if(!g)return;const keys=g.items.map(x=>x[0]).filter(k=>!S.san[k]?.mode);keys.forEach(k=>{(S.san[k]||(S.san[k]={})).mode="nvt"});UI.restUndo={gk:d.restnvt,keys};UI.sanOpen=null;save();render();return}
   if(d.restterug){(UI.restUndo?.keys||[]).forEach(k=>{if(S.san[k]?.mode==="nvt")S.san[k].mode=""});UI.restUndo=null;save();render();return}
   if(d.san){const s=S.san[d.san]||(S.san[d.san]={});s.mode=s.mode===d.v?"":d.v;if(s.mode==="weet"&&!s.aantal)s.aantal=1;if(s.mode==="later"&&!levOf(s.lev))s.lev=levAdvies(d.san);save();render();return}
   if(d.lev){const s=S.san[d.lev];if(s){s.lev=d.v;save();render()}return}
@@ -2514,7 +2531,7 @@ document.addEventListener("click",e=>{
     case "gkwijze":UI.gkWijze=d.val;UI.gkErr=null;render();if(d.val==="code")setTimeout(()=>$("#gk-code")?.focus());break;
     case "kovsluit":sluitKov();break;
     case "deeladd":deelToevoegen();break;
-    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});break}}{const t=totalsAll().tot;if(S.sig&&S.akkoordTot!=null&&S.akkoordTot!==t){S.sig="";S.sigText=""}S.akkoord=true;S.akkoordTot=t}save();sluitKov();render();break;
+    case "kovakkoord":{const ap=$("#kovap");if(ap&&!ap.checked){ap.focus();ap.closest(".apok").scrollIntoView({block:"center"});ap.closest(".apok").classList.add("let");break}}{const t=totalsAll().tot;if(S.sig&&S.akkoordTot!=null&&S.akkoordTot!==t){S.sig="";S.sigText=""}S.akkoord=true;S.akkoordTot=t}save();sluitKov();render();break;
     case "bijlretry":if(result)bijlUpload(result);break;
     case "dupklant":{if(!result||isCtrl())break;const r=result;b.disabled=true;(async()=>{let rel=r.doc.klant.relatieId||null;
       try{if(!rel){const st=await api("orderStatus",{id:r.id});rel=st.relatie||null}}catch{}
